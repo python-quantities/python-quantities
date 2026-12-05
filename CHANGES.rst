@@ -2,6 +2,12 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- Fix ``np.unwrap`` and ``quantities.unwrap`` treating degrees as radians and dropping the input units (`#10 <https://github.com/python-quantities/python-quantities/issues/10>`_).
+
 ------
 0.17.0
 ------

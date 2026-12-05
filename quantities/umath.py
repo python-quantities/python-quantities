@@ -1,8 +1,10 @@
+from fractions import Fraction
+
 import numpy as np
 
 from .decorators import with_doc
 from .quantity import Quantity
-from .units import dimensionless, radian  # type: ignore[no-redef]
+from .units import dimensionless, radian, turn  # type: ignore[no-redef]
 
 __all__ = [
     "arccos",
@@ -334,22 +336,84 @@ def hypot(x1, x2, out = None):
         x1.dimensionality
     )
 
+def _unwrap_integer_phase(data, discont, axis, period):
+    # Widen before differencing: e.g. uint16(5) - uint16(10) wraps.
+    if np.isfinite(period) and period % 1 == 0:
+        period = int(period)
+    bounds = np.iinfo(np.int32)
+    if (int(data.min(initial=0)) >= bounds.min and int(data.max(initial=0)) <= bounds.max
+            and period <= bounds.max):
+        return np.unwrap(data.astype(np.int64, copy=False), discont, axis, period=period)
+
+    # Native integer differences can overflow, and float64 can lose even
+    # a one-unit change at a large offset. Let NumPy do the same unwrap
+    # with Python integers and an exact half-period.
+    if not np.isfinite(period) or period <= 0:
+        return np.unwrap(data.astype(float), discont, axis, period=period)
+    exact_period = Fraction(*np.asarray(period).item().as_integer_ratio())
+    result = np.unwrap(data.astype(object), discont, axis, period=np.array(exact_period))
+    if exact_period.denominator != 1:
+        floating = result.astype(np.result_type(data.dtype, period))
+        if np.array_equal(result, data) and not np.array_equal(result, floating.astype(object)):
+            return data.copy()
+        return floating
+    lo, hi = result.min(initial=0), result.max(initial=0)
+    for dtype in (np.int64, np.uint64):
+        bounds = np.iinfo(dtype)
+        if bounds.min <= lo and hi <= bounds.max:
+            return result.astype(dtype)
+    return result
+
+
+def _angle_unit_size(units):
+    # Recognise exact subdivisions of a turn (degrees, gradians, arcminutes)
+    # or a radian (milliradians). Keep the ratio until the final conversion:
+    # rounding an intermediate value can reverse a half-period tie.
+    for reference, size in ((turn, Fraction(2*np.pi)), (radian, Fraction(1))):
+        scale = units.rescale(reference).item()
+        # A subdivision can be exact in only one conversion direction:
+        # one turn rescales to 1296000 arcseconds, whereas one arcsecond
+        # in turns is rounded in the unit's chain of definitions.
+        count = reference.rescale(units).item()
+        divisor = round(count)
+        if divisor and (count == divisor or scale == 1 / divisor):
+            return size / divisor
+    return Fraction(scale)
+
+
+def _unwrap_parameter(value, units):
+    if not isinstance(value, Quantity):
+        return value
+    if value.dimensionality == units.dimensionality or units.dimensionality.simplified:
+        scaled = value.rescale(units)
+        return scaled.item() if scaled.ndim == 0 else scaled.magnitude
+    ratio = _angle_unit_size(value.units) / _angle_unit_size(units)
+    if value.ndim == 0 and np.isfinite(value.item()):
+        return float(Fraction(*value.item().as_integer_ratio()) * ratio)
+    return value.magnitude * float(ratio)
+
+
 @with_doc(np.unwrap)
-def unwrap(p, discont=np.pi, axis=-1):
-    if not (isinstance(p, Quantity) and isinstance(discont, Quantity)):
-        return np.unwrap(p, discont, axis)
+def unwrap(p, discont=None, axis=-1, *, period=None):
+    """
+    The result keeps the input units. Quantities convertible to radians
+    (including scaled dimensionless quantities) default to one full turn.
+    Other inputs default to 2*pi in their own units. Numeric periods and
+    discontinuities use the input units. For plain input, quantity-valued
+    periods and discontinuities are converted to radians.
+    """
+    units = p.units if isinstance(p, Quantity) else radian
+    if period is None:
+        period = turn if isinstance(p, Quantity) and not p.dimensionality.simplified else 2*np.pi
+    period = _unwrap_parameter(period, units)
+    discont = _unwrap_parameter(discont, units)
 
     if not isinstance(p, Quantity):
-        p = Quantity(p)
-    if not isinstance(discont, Quantity):
-        discont = Quantity(discont)
-
-    discont = discont.rescale(p.units)
-
-    return Quantity(
-        np.unwrap(p.magnitude, discont.magnitude, axis),
-        p.units
-    )
+        return np.unwrap(p, discont, axis, period=period)
+    data = p.magnitude
+    if data.dtype.kind in 'iu':
+        return Quantity(_unwrap_integer_phase(data, discont, axis, period), units)
+    return Quantity(np.unwrap(data, discont, axis, period=period), units)
 
 @with_doc(np.sinh)
 def sinh(x, out=None):
