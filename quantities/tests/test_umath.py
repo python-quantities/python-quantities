@@ -367,10 +367,33 @@ class TestUmath(TestCase):
             )
         self.assertRaises(ValueError, np.radians, 0*pq.radians)
 
-    @unittest.expectedFailure
     def test_unwrap(self):
-        self.assertQuantityEqual(np.unwrap([0,3*np.pi]*pq.radians), [0,np.pi])
-        self.assertQuantityEqual(np.unwrap([0,540]*pq.deg), [0,180]*pq.deg)
+        for unit, half_turn in ((pq.deg, 180), (pq.grad, 200), (pq.rad, np.pi)):
+            with self.subTest(unit=unit):
+                phase = np.array([[0, 3*half_turn], [0, -3*half_turn]]) * unit
+                self.assertQuantityEqual(np.unwrap(phase), [[0, half_turn], [0, -half_turn]] * unit)
+
+    def test_unwrap_unsigned(self):
+        from ..quantity import Quantity
+
+        for dtype, offset in ((np.uint16, 0), (np.uint64, 2**63)):
+            with self.subTest(dtype=dtype):
+                phase = Quantity([offset + 10, offset + 5, offset + 355], pq.deg, dtype=dtype)
+                result = np.unwrap(phase)
+                self.assertEqual(result.dimensionality, pq.deg.dimensionality)
+                self.assertEqual(result.magnitude.tolist(), [offset + 10, offset + 5, offset - 5])
+
+    def test_unwrap_period_and_discont(self):
+        from ..umath import unwrap
+
+        phase = [[0, 0], [270, 330]] * pq.deg
+        result = unwrap(phase, 5 * pq.rad, axis=0, period=1 * pq.turn)
+        self.assertQuantityEqual(result, [[0, 0], [270, -30]] * pq.deg)
+
+        self.assertQuantityEqual(unwrap([0, 45] * pq.deg, period=1800 * pq.arcmin), [0, 15] * pq.deg)
+        phase = [0, 0.1375] * pq.deg
+        self.assertQuantityEqual(unwrap(phase, period=330 * pq.arcsec), unwrap(phase, period=330 / 3600))
+        self.assertQuantityEqual(unwrap([0, 16200] * pq.arcmin, discont=300 * pq.grad), [0, -5400] * pq.arcmin)
 
     def test_equal(self):
         arr1 = (1, 1) * pq.m

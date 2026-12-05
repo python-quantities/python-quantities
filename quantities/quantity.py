@@ -323,6 +323,9 @@ class Quantity(np.ndarray):
         return self.__array_prepare__(obj, context)
 
     def __array_function__(self, func, types, args, kwargs):
+        if func is np.unwrap:
+            from .umath import unwrap
+            return unwrap(*args, **kwargs)
         # NumPy 2 removed ndarray.ptp, so np.ptp no longer dispatches to
         # Quantity.ptp and would drop the units.
         if func is np.ptp:
