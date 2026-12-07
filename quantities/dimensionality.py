@@ -342,6 +342,7 @@ def _d_radians(q1, out=None):
         )
     return unit_registry['radian'].dimensionality
 p_dict[np.radians] = _d_radians
+p_dict[np.deg2rad] = _d_radians
 
 def _d_degrees(q1, out=None):
     try:
@@ -352,6 +353,7 @@ def _d_degrees(q1, out=None):
         )
     return unit_registry['degree'].dimensionality
 p_dict[np.degrees] = _d_degrees
+p_dict[np.rad2deg] = _d_degrees
 
 def _d_dimensionless(q1, out=None):
     if getattr(q1, 'dimensionality', None):

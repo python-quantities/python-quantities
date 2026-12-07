@@ -360,12 +360,26 @@ class TestUmath(TestCase):
             )
         self.assertRaises(ValueError, np.degrees, 0*pq.degree)
 
+    def test_rad2deg(self):
+        self.assertQuantityEqual(
+            np.rad2deg(6 * pq.radians),
+            (6 * pq.radians).rescale(pq.degree)
+            )
+        self.assertRaises(ValueError, np.rad2deg, 0*pq.degree)
+
     def test_radians(self):
         self.assertQuantityEqual(
             np.radians(6 * pq.degree),
             (6 * pq.degree).rescale(pq.radian)
             )
         self.assertRaises(ValueError, np.radians, 0*pq.radians)
+
+    def test_deg2rad(self):
+        self.assertQuantityEqual(
+            np.deg2rad(6 * pq.degree),
+            (6 * pq.degree).rescale(pq.radian)
+            )
+        self.assertRaises(ValueError, np.deg2rad, 0*pq.radians)
 
     @unittest.expectedFailure
     def test_unwrap(self):
