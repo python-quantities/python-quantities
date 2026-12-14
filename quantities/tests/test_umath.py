@@ -153,6 +153,22 @@ class TestUmath(TestCase):
     def test_trapezoid(self):
         self.assertQuantityEqual(np.trapezoid(self.q, dx = 1*pq.m), 7.5 * pq.J*pq.m)
 
+    def test_umath_arctan2_compatible_units(self):
+        from ..umath import arctan2
+
+        self.assertQuantityEqual(arctan2(1 * pq.m, 100 * pq.cm), np.pi / 4 * pq.radian)
+        self.assertQuantityEqual(arctan2(100 * pq.cm, 1 * pq.m), np.pi / 4 * pq.radian)
+        self.assertRaises(ValueError, arctan2, 1 * pq.m, 1 * pq.s)
+
+    def test_umath_arctan2_broadcast(self):
+        from ..umath import arctan2
+
+        x = np.array([500, -500]) * pq.ms
+        y = np.array([[1], [-1]]) * pq.s
+        expected = np.arctan2([[1], [-1]], [0.5, -0.5])
+        self.assertQuantityEqual(arctan2(y, x), expected * pq.radian)
+        self.assertQuantityEqual(x, [500, -500] * pq.ms)
+
     def test_umath_trapz(self):
         from ..umath import trapz
         y = [1., 2., 3.] * pq.J
