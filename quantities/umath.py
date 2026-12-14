@@ -289,22 +289,16 @@ def arctan(x, out=None):
 @with_doc(np.arctan2)
 def arctan2(x1, x2, out=None):
     """
-    Raises a ValueError if inputs do not have identical units.
+    Rescales compatible quantities to the same units before computing the angle.
+    Raises a ValueError if their dimensions differ.
 
     Returns a quantity in units of radians.
     """
     if not (isinstance(x1, Quantity) and isinstance(x2, Quantity)):
         return np.arctan2(x1, x2, out)
 
-    if not isinstance(x1, Quantity):
-        x1 = Quantity(x1, dimensionless)
-    if not isinstance(x2, Quantity):
-        x2 = Quantity(x2, dimensionless)
-
-    if x1._dimensionality.simplified != x2._dimensionality.simplified:
-        raise ValueError(
-            f'x1 and x2 must have identical units, got "{str(x1._dimensionality)}" and "{str(x2._dimensionality)}"'
-        )
+    if x1.dimensionality != x2.dimensionality:
+        x2 = x2.rescale(x1.units)
 
     return Quantity(
         np.arctan2(x1.magnitude, x2.magnitude, out),
