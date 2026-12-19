@@ -108,6 +108,63 @@ def wrap_comparison(f):
     return g
 
 
+def parse_quantity(text: str) -> "Quantity":
+    """Parse a real scalar or a one-dimensional array followed by a unit.
+
+    Parameters
+    ----------
+    text : str
+        A number or a bracketed list of whitespace-separated numbers,
+        followed by whitespace and a single registered unit name or symbol.
+        Integer inputs must fit together in int64 or uint64. A decimal point
+        or exponent selects float64, which must preserve any integer tokens.
+
+    Returns
+    -------
+    Quantity
+        The parsed magnitude with the given units.
+
+    Raises
+    ------
+    ValueError
+        If the format is invalid or the magnitude is out of range.
+    LookupError
+        If the unit is unknown.
+    """
+    magnitude, symbol = text.strip().rsplit(None, 1)
+    unit = unit_registry._lookup_unit(symbol)
+
+    vector = magnitude.startswith('[') and magnitude.endswith(']')
+    tokens = magnitude[1:-1].split() if vector else [magnitude]
+    if not tokens:
+        raise ValueError('Expected at least one number')
+
+    values = []
+    for token in tokens:
+        if '.' in token or 'e' in token.lower():
+            value = float(token)
+            if not np.isfinite(value):
+                raise ValueError('Expected a finite number')
+        else:
+            value = int(token)
+            if not -(2**63) <= value < 2**64:
+                raise ValueError('Integer outside 64-bit range')
+        values.append(value)
+
+    # NumPy would promote a mixture of int64 and uint64 to float64.
+    if any(isinstance(v, float) for v in values):
+        if any(float(v) != v for v in values):
+            raise ValueError('Cannot represent the integer exactly as float64')
+        dtype = np.float64
+    elif max(values) >= 2**63:
+        if min(values) < 0:
+            raise ValueError('Cannot represent negative values as uint64')
+        dtype = np.uint64
+    else:
+        dtype = np.int64
+    return Quantity(values if vector else values[0], unit, dtype=dtype)
+
+
 class Quantity(np.ndarray):
 
     # TODO: what is an appropriate value?

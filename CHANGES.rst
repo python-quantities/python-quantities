@@ -2,6 +2,12 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- Add ``parse_quantity()`` for real scalars and vectors followed by a single unit (`#181 <https://github.com/python-quantities/python-quantities/issues/181>`_).
+
 ------
 0.17.0
 ------

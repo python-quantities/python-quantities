@@ -26,6 +26,13 @@ class UnitRegistry:
             self.__dict__ = self.__shared_state
             self.__context = {}
 
+        def _lookup_unit(self, symbol):
+            """Look up a single registered unit without evaluating an expression."""
+            unit = self.__context.get(symbol)
+            if not isinstance(unit, self.__context['UnitQuantity']):
+                raise LookupError(f'Unknown unit: {symbol!r}')
+            return unit
+
         def __getitem__(self, string):
             # This approach to avoiding arbitrary evaluation of code is based on https://stackoverflow.com/a/11952618
             # by https://stackoverflow.com/users/567292/ecatmur

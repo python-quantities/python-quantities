@@ -28,6 +28,18 @@ containing standard unit abbreviations or unit names. For example::
    >>> q = pq.Quantity([1, 2, 3], 'J')
    >>> q = pq.Quantity([1, 2, 3], 'joules')
 
+To read a number or a one-dimensional array followed by a single unit
+name or symbol, use ``parse_quantity``::
+
+   >>> print(pq.parse_quantity("3.0 ms"))
+   3.0 ms
+   >>> print(pq.parse_quantity("[3 4 5] ms"))
+   [3 4 5] ms
+
+This reads the displayed numbers, so any precision lost when printing
+an array cannot be recovered. The unit is looked up literally. Unit expressions
+are not evaluated, and truncated arrays are rejected.
+
 Units are also available as variables, and can be passed to
 Quantity::
 
@@ -316,7 +328,7 @@ from ._version import version as __version__
 from .registry import unit_registry
 
 from . import quantity
-from .quantity import Quantity
+from .quantity import Quantity, parse_quantity
 
 from . import uncertainquantity
 from .uncertainquantity import UncertainQuantity
