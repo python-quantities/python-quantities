@@ -22,6 +22,10 @@ def scale_other_units(f: Any) -> None:
     ...
 
 
+def parse_quantity(text: str) -> Quantity:
+    ...
+
+
 class Quantity(np.ndarray[Any, np.dtype[Any]]):
 
     def __new__(cls, data: QuantityData, units: DimensionalityDescriptor = ...,
