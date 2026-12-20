@@ -105,6 +105,19 @@ class TestQuantityMethods(TestCase):
 
         self.assertRaises(ValueError, self.q.flatten().searchsorted, [1.5, 2.5])
 
+    def test_searchsorted_with_sorter(self):
+        q = [3, 1, 2, 2] * pq.m
+        sorter = q.argsort()
+        self.assertEqual(q.searchsorted(2 * pq.m, sorter=sorter), 1)
+        indices = np.searchsorted(q, [1, 2] * pq.m, side='right', sorter=sorter)
+        np.testing.assert_array_equal(indices, [1, 3])
+        self.assertIs(type(indices), np.ndarray)
+
+    def test_numpy_searchsorted_checks_units(self):
+        q = self.q.flatten()
+        self.assertRaises(ValueError, np.searchsorted, q, 2 * pq.s)
+        self.assertRaises(ValueError, np.searchsorted, q, 2, sorter=q.argsort())
+
     def test_nonzero(self):
         q = [1, 0, 5, 6, 0, 9] * pq.m
         self.assertQuantityEqual(q.nonzero()[0], [0, 2, 3, 5])
