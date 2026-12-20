@@ -2,6 +2,12 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- Accept ``sorter`` in ``Quantity.searchsorted()`` so that ``np.searchsorted()`` checks units and returns plain indices.
+
 ------
 0.17.0
 ------

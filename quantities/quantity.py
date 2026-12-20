@@ -564,14 +564,14 @@ class Quantity(np.ndarray):
         return self.magnitude.argsort(axis, kind, order)
 
     @with_doc(np.ndarray.searchsorted)
-    def searchsorted(self,values, side='left'):
-        if not isinstance (values, Quantity):
+    def searchsorted(self, values, side='left', sorter=None):
+        if not isinstance(values, Quantity):
             values = Quantity(values)
 
         if values._dimensionality != self._dimensionality:
             raise ValueError("values does not have the same units as self")
 
-        return self.magnitude.searchsorted(values.magnitude, side)
+        return self.magnitude.searchsorted(values.magnitude, side=side, sorter=sorter)
 
     @with_doc(np.ndarray.nonzero)
     def nonzero(self):
