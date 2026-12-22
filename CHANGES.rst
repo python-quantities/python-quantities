@@ -2,6 +2,12 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- NumPy ufuncs that need operands with the same units, such as ``np.add``, ``np.subtract``, ``np.maximum`` and ``np.equal``, now convert the second operand to the units of the first, as ``+`` and ``-`` already did, instead of raising ``ValueError``. Incompatible units still raise ``ValueError``, now before anything is written to ``out`` (`#163 <https://github.com/python-quantities/python-quantities/issues/163>`_)
+
 ------
 0.17.0
 ------
