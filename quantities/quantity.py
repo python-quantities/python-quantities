@@ -8,7 +8,7 @@ import numpy as np
 
 from . import QuantitiesDeprecationWarning, markup
 from .decorators import with_doc
-from .dimensionality import Dimensionality, p_dict
+from .dimensionality import Dimensionality, _d_check_uniform, p_dict
 from .registry import unit_registry
 
 PREFERRED = []  # List of preferred quantities for each symbol,
@@ -321,6 +321,52 @@ class Quantity(np.ndarray):
         # NumPy 2 no longer calls __array_prepare__ itself, so we call it here,
         # including for Quantity outputs.
         return self.__array_prepare__(obj, context)
+
+    def __array_ufunc__(self, ufunc, method, *inputs, out=None, **kwargs):
+        outputs = out or (None,) * ufunc.nout
+        default = np.ndarray.__array_ufunc__
+        if any(getattr(type(arg), '__array_ufunc__', default) is not default
+               for arg in (*inputs, *outputs) if not isinstance(arg, Quantity)):
+            return NotImplemented
+
+        context = None
+        if method in ('__call__', 'outer'):
+            if p_dict.get(ufunc) is _d_check_uniform:
+                q1, q2 = inputs
+                if (isinstance(q1, Quantity) and isinstance(q2, Quantity)
+                        and dict.__ne__(q1._dimensionality, q2._dimensionality)):
+                    dtype = np.result_type(q1.dtype, q2.dtype)
+                    inputs = (q1, q2.rescale(q1._dimensionality, dtype=dtype))
+            context = (ufunc, inputs)
+
+        def strip(arg):
+            return arg.view(np.ndarray) if isinstance(arg, np.ndarray) else arg
+
+        if 'where' in kwargs:
+            kwargs['where'] = strip(kwargs['where'])
+        if out:
+            kwargs['out'] = tuple(
+                strip(o) if isinstance(o, Quantity) else o for o in out
+            )
+        results = getattr(ufunc, method)(*map(strip, inputs), **kwargs)
+        if method == 'at':
+            return None
+
+        def wrap(result, output, index):
+            wrapper = output
+            if output is None and kwargs.get('subok', True):
+                wrapper = max(
+                    inputs, key=lambda i: getattr(i, '__array_priority__', 0)
+                )
+            if not isinstance(wrapper, Quantity):
+                return result
+            if output is None:
+                output = np.asarray(result, getattr(result, 'dtype', object))
+            return wrapper.__array_wrap__(output, context and (*context, index))
+
+        if ufunc.nout == 1:
+            return wrap(results, outputs[0], 0)
+        return tuple(map(wrap, results, outputs, range(ufunc.nout)))
 
     def __array_function__(self, func, types, args, kwargs):
         # NumPy 2 removed ndarray.ptp, so np.ptp no longer dispatches to

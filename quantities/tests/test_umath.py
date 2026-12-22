@@ -90,6 +90,82 @@ class TestUmath(TestCase):
         self.assertEqual(destination.units, pq.m**2)
         self.assertEqual(output.units, pq.m**2)
 
+    def test_ufunc_compatible_units(self):
+        q1 = [1., 2.] * pq.kg
+        q2 = [500., 2000.] * pq.g
+        for ufunc, expected in (
+                (np.add, [1.5, 4.]),
+                (np.subtract, [.5, 0.]),
+                (np.remainder, [0., 0.]),
+                (np.fmod, [0., 0.]),
+                (np.hypot, [np.hypot(1., .5), np.hypot(2., 2.)]),
+                (np.maximum, [1., 2.]),
+                (np.minimum, [.5, 2.])):
+            with self.subTest(ufunc=ufunc):
+                self.assertQuantityEqual(ufunc(q1, q2), expected * pq.kg)
+        for ufunc, expected in (
+                (np.equal, [False, True]),
+                (np.not_equal, [True, False]),
+                (np.less, [False, False]),
+                (np.less_equal, [False, True]),
+                (np.greater, [True, False]),
+                (np.greater_equal, [True, True])):
+            with self.subTest(ufunc=ufunc):
+                np.testing.assert_array_equal(ufunc(q1, q2), expected)
+        self.assertQuantityEqual(np.add(q2, q1), [1500., 4000.] * pq.g)
+        self.assertQuantityEqual(np.add(pq.kg, pq.g), 1.001 * pq.kg)
+        self.assertQuantityEqual(q1, [1., 2.] * pq.kg)
+        self.assertQuantityEqual(q2, [500., 2000.] * pq.g)
+
+    def test_ufunc_incompatible_units(self):
+        q1 = [1., 2.] * pq.kg
+        q2 = [1., 2.] * pq.s
+        for ufunc in (np.add, np.subtract, np.equal, np.less, np.maximum):
+            for out in (None, [0., 0.] * pq.kg, np.zeros(2)):
+                with self.subTest(ufunc=ufunc, out=out):
+                    self.assertRaises(ValueError, ufunc, q1, q2, out=out)
+                    if out is not None:
+                        np.testing.assert_array_equal(out, [0., 0.])
+
+    def test_ufunc_compatible_units_arguments(self):
+        from ..quantity import Quantity
+
+        q1 = [1., 2.] * pq.kg
+        q2 = [500., 2000.] * pq.g
+        out = [0., 0.] * pq.s
+        self.assertIs(np.add(q1, q2, out=out), out)
+        self.assertQuantityEqual(out, [1.5, 4.] * pq.kg)
+        out = np.zeros(2)
+        self.assertIs(np.add(q1, q2, out=out), out)
+        np.testing.assert_array_equal(out, [1.5, 4.])
+        out = [0., 0.] * pq.kg
+        np.add(q1, q2, out=out, where=np.equal(q1, q2))
+        self.assertQuantityEqual(out, [0., 4.] * pq.kg)
+        self.assertEqual(np.add(q1, q2, dtype='f4').dtype, np.dtype('f4'))
+        self.assertQuantityEqual(np.add.outer(q1, q2),
+                                 [[1.5, 3.], [2.5, 4.]] * pq.kg)
+        integers = Quantity([1, 2], pq.kg, dtype=int)
+        self.assertQuantityEqual(
+            np.add(integers, Quantity([1, 2], pq.g, dtype=int)),
+            [1.001, 2.002] * pq.kg)
+
+    def test_ufunc_other_array_types(self):
+        class Other:
+            def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
+                return 'handled by Other'
+
+        q = [1., 2.] * pq.m
+        self.assertEqual(np.multiply(q, Other()), 'handled by Other')
+        self.assertEqual(np.multiply(Other(), q), 'handled by Other')
+
+    def test_ufunc_multiple_outputs_unsupported(self):
+        self.assertRaises(ValueError, np.modf, self.q)
+
+    def test_ufunc_at(self):
+        q = [1., 2.] * pq.m
+        self.assertIsNone(np.add.at(q, [0, 0], 3 * pq.m))
+        self.assertQuantityEqual(q, [7., 2.] * pq.m)
+
     def test_cumprod(self):
         self.assertRaises(ValueError, np.cumprod, self.q)
 
