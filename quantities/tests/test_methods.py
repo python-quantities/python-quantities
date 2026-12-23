@@ -325,6 +325,46 @@ class TestQuantityMethods(TestCase):
         q1 = [[1,2], [3,4], [np.nan,np.nan]] * pq.m
         self.assertQuantityEqual(q0.std(), q1.nanstd())
 
+    def test_nan_reduction_quantity_out(self):
+        from .. import Quantity
+
+        q = [[1., np.nan, 5.], [2., np.nan, 8.]] * pq.m
+        for name, expected, kwargs in (
+            ("nanmean", [3., 5.], {}),
+            ("nanstd", np.sqrt([8., 18.]), {"ddof": 1}),
+        ):
+            for units in (pq.m, pq.cm):
+                with self.subTest(name=name, units=units):
+                    out = Quantity(np.zeros(2, dtype=np.float32), units, dtype=np.float32)
+                    result = getattr(q, name)(axis=1, out=out, **kwargs)
+                    self.assertIs(result, out)
+                    self.assertQuantityEqual(out, expected * pq.m)
+                    self.assertEqual(out.dtype, np.float32)
+
+    def test_nan_reduction_does_not_mutate_invalid_out(self):
+        q = [[1., np.nan, 5.], [2., np.nan, 8.]] * pq.m
+        for name in ("nanmean", "nanstd"):
+            with self.subTest(name=name, output="incompatible"):
+                out = [-1., -2.] * pq.s
+                with self.assertRaisesRegex(ValueError, "Unable to convert"):
+                    getattr(q, name)(axis=1, out=out)
+                self.assertQuantityEqual(out, [-1., -2.] * pq.s)
+
+            with self.subTest(name=name, output="view"):
+                parent = [-1., -2., -3., -4.] * pq.cm
+                with self.assertRaisesRegex(ValueError, "modify units of a view"):
+                    getattr(q, name)(axis=1, out=parent[::2])
+                self.assertQuantityEqual(parent, [-1., -2., -3., -4.] * pq.cm)
+
+    def test_nan_reduction_raw_array_out(self):
+        q = [[1., np.nan, 5.], [2., np.nan, 8.]] * pq.m
+        for name, expected in (("nanmean", [3., 5.]), ("nanstd", [2., 3.])):
+            with self.subTest(name=name):
+                out = np.empty(2)
+                result = getattr(q, name)(axis=1, out=out)
+                np.testing.assert_array_equal(out, expected)
+                self.assertQuantityEqual(result, expected * pq.m)
+
     def test_prod(self):
         self.methodWithOut('prod', 24 * pq.m**4)
         self.methodWithOut('prod', [3, 8] * pq.m**2, axis=0)

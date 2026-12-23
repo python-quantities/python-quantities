@@ -718,11 +718,23 @@ class Quantity(np.ndarray):
         out._dimensionality = dim
         return out
 
+    def _nan_reduction(self, reducer, axis, dtype, out, **kwargs):
+        dim = self.dimensionality
+        if isinstance(out, Quantity):
+            out.units.rescale(dim)
+            if isinstance(out.base, Quantity) and out._dimensionality != dim:
+                raise ValueError('can not modify units of a view of a Quantity')
+            # NumPy computes on magnitudes; only the finished result has units.
+            reducer(self.magnitude, axis=axis, dtype=dtype, out=out.magnitude, **kwargs)
+            out._dimensionality = dim
+            return out
+        return Quantity(
+            reducer(self.magnitude, axis=axis, dtype=dtype, out=out, **kwargs), dim
+        )
+
     @with_doc(np.nanmean)
     def nanmean(self, axis=None, dtype=None, out=None):
-        return Quantity(
-            np.nanmean(self.magnitude, axis, dtype, out),
-            self.dimensionality)
+        return self._nan_reduction(np.nanmean, axis, dtype, out)
 
     @with_doc(np.ndarray.var)
     def var(self, axis=None, dtype=None, out=None, ddof=0):
@@ -748,10 +760,7 @@ class Quantity(np.ndarray):
 
     @with_doc(np.nanstd)
     def nanstd(self, axis=None, dtype=None, out=None, ddof=0):
-        return Quantity(
-            np.nanstd(self.magnitude, axis, dtype, out, ddof),
-            self._dimensionality
-        )
+        return self._nan_reduction(np.nanstd, axis, dtype, out, ddof=ddof)
 
     @with_doc(np.ndarray.prod)
     def prod(self, axis=None, dtype=None, out=None):

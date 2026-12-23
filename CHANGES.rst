@@ -2,6 +2,12 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- Keep the input units and return the supplied Quantity output in ``Quantity.nanmean()`` and ``Quantity.nanstd()``.
+
 ------
 0.17.0
 ------
