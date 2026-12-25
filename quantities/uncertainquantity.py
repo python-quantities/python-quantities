@@ -207,12 +207,18 @@ class UncertainQuantity(Quantity):
             (np.sum(self.uncertainty.magnitude**2, axis))**0.5
         )
 
+    def _nan_sum_uncertainty(self, present, axis):
+        # Only measurements included in the sum contribute uncertainty.
+        errors = np.where(present, self.uncertainty.magnitude, 0)
+        return np.sqrt(np.nansum(errors**2, axis=axis))
+
     @with_doc(np.nansum)
     def nansum(self, axis=None, dtype=None, out=None):
+        uncertainty = self._nan_sum_uncertainty(~np.isnan(self.magnitude), axis)
         return UncertainQuantity(
             np.nansum(self.magnitude, axis, dtype, out),
             self.dimensionality,
-            (np.nansum(self.uncertainty.magnitude**2, axis))**0.5
+            uncertainty
         )
 
     @with_doc(np.ndarray.mean)
@@ -225,11 +231,13 @@ class UncertainQuantity(Quantity):
 
     @with_doc(np.nanmean)
     def nanmean(self, axis=None, dtype=None, out=None):
-        size = np.sum(~np.isnan(self),axis)
+        present = ~np.isnan(self.magnitude)
+        size = np.sum(present, axis=axis)
+        uncertainty = self._nan_sum_uncertainty(present, axis) / np.where(size == 0, np.nan, size)
         return UncertainQuantity(
             np.nanmean(self.magnitude, axis, dtype, out),
             self.dimensionality,
-            ((1.0/size)**2 * np.nansum(np.nan_to_num(self.uncertainty.magnitude)**2, axis))**0.5
+            uncertainty
         )
 
     @with_doc(np.sqrt)

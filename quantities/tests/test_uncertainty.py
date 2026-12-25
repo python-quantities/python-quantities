@@ -145,6 +145,26 @@ class TestUncertainty(TestCase):
         b = UncertainQuantity([1,2,np.nan], 'm', [.1,.2,np.nan])
         self.assertQuantityEqual(a.mean(),b.nanmean())
 
+    def test_nansum_excludes_uncertainty_of_missing_observations(self):
+        q = UncertainQuantity([[3., np.nan], [4., 2.]], pq.m, [[0.3, 100.], [0.4, 0.2]])
+        result = q.nansum(axis=0)
+        self.assertQuantityEqual(result, [7., 2.] * pq.m)
+        self.assertQuantityEqual(result.uncertainty, [0.5, 0.2] * pq.m)
+
+    def test_nanmean_excludes_uncertainty_of_missing_observations(self):
+        q = UncertainQuantity([1., np.nan, 5.], pq.m, [0.3, 100., 0.4])
+        result = q.nanmean()
+        self.assertQuantityEqual(result, 3. * pq.m)
+        self.assertQuantityEqual(result.uncertainty, 0.25 * pq.m)
+
+    def test_nan_reductions_with_no_observations(self):
+        q = UncertainQuantity([np.nan], pq.m, [100.])
+        self.assertQuantityEqual(q.nansum().uncertainty, 0. * pq.m)
+        with self.assertWarns(RuntimeWarning):
+            mean = q.nanmean()
+        self.assertTrue(np.isnan(mean.magnitude))
+        self.assertTrue(np.isnan(mean.uncertainty.magnitude))
+
     def test_uncertainty_sqrt(self):
         a = UncertainQuantity([1,2], 'm', [.1,.2])
         self.assertQuantityEqual(a**0.5, a.sqrt())

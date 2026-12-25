@@ -2,6 +2,12 @@
 Changes
 =======
 
+Unreleased
+----------
+
+- Exclude measurements with NaN magnitudes when propagating uncertainties in
+  ``UncertainQuantity.nansum()`` and ``UncertainQuantity.nanmean()``.
+
 ------
 0.17.0
 ------
