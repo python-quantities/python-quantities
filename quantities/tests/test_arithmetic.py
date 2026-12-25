@@ -394,6 +394,104 @@ class TestDTypes(TestCase):
         velocity *= 2
         self.assertQuantityEqual(velocity, 6 * pq.m/pq.s)
 
+    def test_matmul(self):
+        a = np.array([[1., 2., 3.], [4., 5., 6.]]) * pq.m
+        b = np.array([[2., 0.], [1., 3.], [-1., 2.]]) * pq.s
+        self.assertQuantityEqual(a @ a.T, (a.magnitude @ a.magnitude.T) * pq.m**2)
+        self.assertQuantityEqual(a @ b, (a.magnitude @ b.magnitude) * pq.m * pq.s)
+
+        # 1D @ 1D returns a 0-d scalar Quantity
+        v1 = np.array([1., 2., 3.]) * pq.m
+        v2 = np.array([4., 5., 6.]) * pq.s
+        dot = v1 @ v2
+        self.assertIsInstance(dot, Quantity)
+        self.assertEqual(dot.shape, ())
+        self.assertQuantityEqual(dot, 32. * pq.m * pq.s)
+
+        # Matrix-vector and vector-matrix
+        self.assertQuantityEqual(a @ v2, (a.magnitude @ v2.magnitude) * pq.m * pq.s)
+        self.assertQuantityEqual(
+            np.array([2., -1.]) * pq.s @ a,
+            (np.array([2., -1.]) @ a.magnitude) * pq.s * pq.m,
+        )
+
+        # Plain ndarray and Python list operands on either side
+        plain = np.array([[2., 0.], [1., 3.], [-1., 2.]])
+        self.assertQuantityEqual(a @ plain, (a.magnitude @ plain) * pq.m)
+        self.assertQuantityEqual(plain @ a, (plain @ a.magnitude) * pq.m)
+        self.assertQuantityEqual(a @ plain.tolist(), (a.magnitude @ plain) * pq.m)
+        self.assertQuantityEqual(plain.tolist() @ a, (plain @ a.magnitude) * pq.m)
+
+        # Cancelling and distinct compatible units
+        inv_m = plain / pq.m
+        cancelling = a @ inv_m
+        self.assertEqual(cancelling.dimensionality, pq.dimensionless.dimensionality)
+        self.assertQuantityEqual(cancelling, (a.magnitude @ plain) * pq.dimensionless)
+        self.assertQuantityEqual(a @ (plain * pq.cm), (a.magnitude @ plain) * pq.m * pq.cm)
+
+        # Batched ND broadcasting and empty contraction
+        batch_a = np.arange(24., dtype=float).reshape(2, 3, 4) * pq.m
+        batch_b = np.arange(40., dtype=float).reshape(2, 4, 5) * pq.s
+        self.assertQuantityEqual(batch_a @ batch_b, (batch_a.magnitude @ batch_b.magnitude) * pq.m * pq.s)
+        self.assertQuantityEqual(
+            batch_a @ batch_b[0],
+            (batch_a.magnitude @ batch_b[0].magnitude) * pq.m * pq.s,
+        )
+        empty = (np.ones((2, 0)) * pq.m) @ (np.ones((0, 3)) * pq.s)
+        self.assertQuantityEqual(empty, np.zeros((2, 3)) * pq.m * pq.s)
+
+        # Complex and integer dtypes
+        ca = np.array([[1 + 1j, 2], [3, 4 - 1j]]) * pq.m
+        cb = np.array([[2, 1j], [1, 3]]) * pq.s
+        self.assertQuantityEqual(ca @ cb, (ca.magnitude @ cb.magnitude) * pq.m * pq.s)
+        ia = Quantity([[1, 2], [3, 4]], pq.m, dtype=int)
+        ib = Quantity([[2, 0], [1, 3]], pq.s, dtype=int)
+        self.assertQuantityEqual(ia @ ib, Quantity([[4, 6], [10, 12]], pq.m * pq.s, dtype=int))
+
+        # Invalid shapes / 0-d UnitQuantity raise ValueError
+        self.assertRaises(ValueError, op.matmul, pq.m, v1)
+        self.assertRaises(ValueError, op.matmul, a, a)
+
+    def test_in_place_matmul(self):
+        a = np.array([[1., 2.], [3., 4.]]) * pq.m
+        b = np.array([[2., 0.], [1., 3.]]) * pq.s
+        orig_a = a
+        a @= b
+        self.assertIs(a, orig_a)
+        self.assertQuantityEqual(a, np.array([[4., 6.], [10., 12.]]) * pq.m * pq.s)
+
+        # Self-aliasing @=
+        q = np.array([[1., 2.], [3., 4.]]) * pq.m
+        q @= q
+        self.assertQuantityEqual(q, np.array([[7., 10.], [15., 22.]]) * pq.m**2)
+
+        # View @= with dimensionless RHS updates parent in place
+        parent = np.ones((2, 2, 2)) * pq.m
+        view = parent[0]
+        view @= np.array([[2., 0.], [1., 3.]])
+        self.assertQuantityEqual(parent[0], np.array([[3., 3.], [3., 3.]]) * pq.m)
+        self.assertQuantityEqual(parent[1], np.ones((2, 2)) * pq.m)
+
+        # View @= with unit-bearing RHS fails before mutating parent values
+        parent2 = np.ones((2, 2, 2)) * pq.m
+        view2 = parent2[0]
+        with self.assertRaisesRegex(ValueError, 'modify units of a view'):
+            view2 @= b
+        self.assertQuantityEqual(parent2, np.ones((2, 2, 2)) * pq.m)
+
+        # Protected UnitQuantity cannot be modified in place
+        with self.assertRaisesRegex(TypeError, 'protected units'):
+            op.imatmul(pq.m, np.eye(2))
+
+        # Shape mismatch on owning Quantity leaves magnitude and units unchanged
+        rect = np.array([[1., 2., 3.], [4., 5., 6.]]) * pq.m
+        with self.assertRaises(ValueError):
+            rect @= np.ones((3, 2)) * pq.s
+        self.assertQuantityEqual(rect, np.array([[1., 2., 3.], [4., 5., 6.]]) * pq.m)
+        with self.assertRaises(ValueError):
+            rect @= np.ones((4, 4)) * pq.s
+        self.assertQuantityEqual(rect, np.array([[1., 2., 3.], [4., 5., 6.]]) * pq.m)
+
     def test_division(self):
         molar = pq.UnitQuantity('M',  1000 * pq.mole/pq.m**3, u_symbol='M')
         for subtr in [1, 1.0]:

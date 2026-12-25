@@ -2,6 +2,12 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- Support matrix multiplication (``@``, ``@=``, and ``np.matmul``) on ``Quantity`` and ``UncertainQuantity`` (`#231 <https://github.com/python-quantities/python-quantities/issues/231>`_)
+
 ------
 0.17.0
 ------
