@@ -388,6 +388,11 @@ class Quantity(np.ndarray):
     def __rmul__(self, other):
         return np.multiply(other, self)
 
+    @with_doc(np.ndarray.__imatmul__)
+    @protected_multiplication
+    def __imatmul__(self, other):
+        return super().__imatmul__(other)
+
     @with_doc(np.ndarray.__itruediv__)
     @protected_multiplication
     def __itruediv__(self, other):

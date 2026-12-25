@@ -229,6 +229,10 @@ class UnitQuantity(Quantity):
     def __imul__(self, other):
         raise TypeError('can not modify protected units')
 
+    @with_doc(Quantity.__imatmul__, use_header=False)
+    def __imatmul__(self, other):
+        raise TypeError('can not modify protected units')
+
     @with_doc(Quantity.__itruediv__, use_header=False)
     def __itruediv__(self, other):
         raise TypeError('can not modify protected units')

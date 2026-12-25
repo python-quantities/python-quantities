@@ -7,7 +7,7 @@ import numpy as np
 
 from . import QuantitiesDeprecationWarning, markup
 from .decorators import with_doc
-from .quantity import Quantity, scale_other_units
+from .quantity import Quantity, protected_multiplication, scale_other_units
 
 
 def _uncertainty_of(q):
@@ -16,6 +16,25 @@ def _uncertainty_of(q):
         return q.uncertainty
     except AttributeError:
         return Quantity(np.zeros(q.shape), q._dimensionality)
+
+
+def _squared_abs(arr):
+    """Return |arr|**2 in floating-point to avoid integer overflow and complex variance."""
+    mag = np.abs(arr)
+    if mag.dtype.kind != 'f':
+        mag = mag.astype(float)
+    return mag ** 2
+
+
+def _matmul_uncertainty(a_mag, a_unc, b_mag, b_unc, dimensionality):
+    """Propagate uncorrelated first-order uncertainty through matrix multiplication."""
+    var = None
+    if a_unc is not None:
+        var = np.matmul(_squared_abs(a_unc), _squared_abs(b_mag))
+    if b_unc is not None:
+        b_var = np.matmul(_squared_abs(a_mag), _squared_abs(b_unc))
+        var = b_var if var is None else var + b_var
+    return Quantity(np.sqrt(var), dimensionality)
 
 
 class UncertainQuantity(Quantity):
@@ -138,6 +157,56 @@ class UncertainQuantity(Quantity):
     @with_doc(Quantity.__rmul__, use_header=False)
     def __rmul__(self, other):
         return self.__mul__(other)
+
+    @with_doc(Quantity.__matmul__, use_header=False)
+    def __matmul__(self, other):
+        res = super().__matmul__(other)
+        if res is NotImplemented or not isinstance(res, UncertainQuantity):
+            return res
+        b_arr = np.asanyarray(other)
+        b_mag = b_arr.magnitude if isinstance(b_arr, Quantity) else b_arr
+        b_unc = other.uncertainty.magnitude if isinstance(other, UncertainQuantity) else None
+        res._uncertainty = _matmul_uncertainty(
+            self.magnitude, self.uncertainty.magnitude, b_mag, b_unc, res.dimensionality
+        )
+        return res
+
+    @with_doc(Quantity.__rmatmul__, use_header=False)
+    def __rmatmul__(self, other):
+        res = super().__rmatmul__(other)
+        if res is NotImplemented or not isinstance(res, UncertainQuantity):
+            return res
+        a_arr = np.asanyarray(other)
+        a_mag = a_arr.magnitude if isinstance(a_arr, Quantity) else a_arr
+        a_unc = other.uncertainty.magnitude if isinstance(other, UncertainQuantity) else None
+        res._uncertainty = _matmul_uncertainty(
+            a_mag, a_unc, self.magnitude, self.uncertainty.magnitude, res.dimensionality
+        )
+        return res
+
+    @with_doc(Quantity.__imatmul__, use_header=False)
+    @protected_multiplication
+    def __imatmul__(self, other):
+        a_mag = self.magnitude.copy()
+        a_unc = self.uncertainty.magnitude.copy()
+        other_is_uq = isinstance(other, UncertainQuantity)
+        if isinstance(other, np.ndarray) and np.may_share_memory(self, other):
+            b_mag = (other.magnitude if isinstance(other, Quantity) else other).copy()
+            b_unc = other.uncertainty.magnitude.copy() if other_is_uq else None
+        else:
+            b_mag = None
+            b_unc = None
+        res = super().__imatmul__(other)
+        if res is NotImplemented or not isinstance(res, UncertainQuantity):
+            return res
+        if b_mag is None:
+            b_arr = np.asanyarray(other)
+            b_mag = b_arr.magnitude if isinstance(b_arr, Quantity) else b_arr
+            b_unc = other.uncertainty.magnitude if other_is_uq else None
+        res._uncertainty = _matmul_uncertainty(
+            a_mag, a_unc, b_mag, b_unc, res.dimensionality
+        )
+        return res
 
     def __neg__(self):
         return self*-1

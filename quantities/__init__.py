@@ -221,7 +221,7 @@ multiplicands are uncorrelated. It would be more accurate in this case to use::
 
 .. warning::
    Support for uncertainties is incomplete. Uncertainty is propagated
-   by the arithmetic operators (``+``, ``-``, ``*``, ``/``, ``**``), by
+   by the arithmetic operators (``+``, ``-``, ``*``, ``/``, ``**``, ``@``), by
    ``rescale()``, by indexing, and by ``sum()``, ``mean()`` and
    ``max()``. Most other numpy functions do not propagate uncertainty
    correctly. In particular, ufuncs such as ``np.sqrt``, ``np.abs`` and

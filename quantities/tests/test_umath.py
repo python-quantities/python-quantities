@@ -90,6 +90,59 @@ class TestUmath(TestCase):
         self.assertEqual(destination.units, pq.m**2)
         self.assertEqual(output.units, pq.m**2)
 
+    def test_matmul_ufunc(self):
+        a = np.array([[1., 2.], [3., 4.]]) * pq.m
+        b = np.array([[2., 0.], [1., 3.]]) * pq.s
+        expected = np.array([[4., 6.], [10., 12.]]) * pq.m * pq.s
+        self.assertQuantityEqual(np.matmul(a, b), expected)
+
+        # Owning Quantity out updates both values and dimensionality in place
+        out_q = np.zeros((2, 2)) * pq.kg
+        self.assertIs(np.matmul(a, b, out=out_q), out_q)
+        self.assertQuantityEqual(out_q, expected)
+
+        # Plain ndarray out receives bare magnitudes without units
+        out_nd = np.zeros((2, 2))
+        res_nd = np.matmul(a, b, out=out_nd)
+        self.assertIs(res_nd, out_nd)
+        self.assertIs(type(res_nd), np.ndarray)
+        np.testing.assert_array_equal(res_nd, expected.magnitude)
+
+        # Plain ndarray inputs writing into a Quantity out set dimensionless units
+        out_dim = np.zeros((2, 2)) * pq.kg
+        self.assertIs(np.matmul(a.magnitude, b.magnitude, out=out_dim), out_dim)
+        self.assertEqual(out_dim.dimensionality, pq.dimensionless.dimensionality)
+        self.assertQuantityEqual(out_dim, expected.magnitude * pq.dimensionless)
+
+        out_mul = np.zeros((2, 2)) * pq.kg
+        self.assertIs(np.multiply(a.magnitude, b.magnitude, out=out_mul), out_mul)
+        self.assertEqual(out_mul.dimensionality, pq.dimensionless.dimensionality)
+        self.assertQuantityEqual(out_mul, (a.magnitude * b.magnitude) * pq.dimensionless)
+
+        # 1D @ 1D writing into a 0-d Quantity out
+        v1 = np.array([1., 2.]) * pq.m
+        v2 = np.array([3., 4.]) * pq.s
+        out_0d = np.array(0.) * pq.kg
+        self.assertIs(np.matmul(v1, v2, out=out_0d), out_0d)
+        self.assertQuantityEqual(out_0d, 11. * pq.m * pq.s)
+
+        # View out: same units succeeds, different units raises ValueError
+        parent = np.zeros((2, 2, 2)) * pq.m
+        view = parent[0]
+        self.assertIs(np.matmul(a, b.magnitude, out=view), view)
+        self.assertQuantityEqual(parent[0], expected.magnitude * pq.m)
+        with self.assertRaisesRegex(ValueError, 'modify units of a view'):
+            np.matmul(a, b, out=view)
+        self.assertEqual(view.units, pq.m)
+        self.assertEqual(parent.units, pq.m)
+
+        # Ufunc keyword arguments (axes, dtype)
+        res_f32 = np.matmul(a, b, dtype=np.float32)
+        self.assertEqual(res_f32.dtype, np.float32)
+        self.assertQuantityEqual(res_f32, expected.magnitude.astype(np.float32) * pq.m * pq.s)
+        res_axes = np.matmul(a, b, axes=[(0, 1), (0, 1), (0, 1)])
+        self.assertQuantityEqual(res_axes, expected)
+
     def test_cumprod(self):
         self.assertRaises(ValueError, np.cumprod, self.q)
 

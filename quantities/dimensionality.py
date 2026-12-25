@@ -220,9 +220,10 @@ def _d_multiply(q1, q2, out=None):
         try:
             return q1.dimensionality
         except AttributeError:
-            return q2.dimensionality
+            return getattr(q2, 'dimensionality', Dimensionality())
 p_dict[np.multiply] = _d_multiply
 p_dict[np.cross] = _d_multiply
+p_dict[np.matmul] = _d_multiply
 
 def _d_divide(q1, q2, out=None):
     try:
