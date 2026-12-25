@@ -1,6 +1,7 @@
 """
 """
 
+import numbers
 import warnings
 from functools import wraps
 
@@ -125,7 +126,22 @@ class Quantity(np.ndarray):
                 return 1*data
             return np.asanyarray(data, dtype=dtype).view(cls)
 
-        ret = np.asarray(data, dtype=dtype).view(cls)
+        arr = np.asarray(data, dtype=dtype)
+        if dtype is None and arr.dtype.kind == 'O' and not all(
+            isinstance(el, (numbers.Number, Quantity)) for el in arr.flat
+        ):
+            # Data that NumPy can only store as objects, such as a list
+            # of dicts, is not a numeric magnitude (issue #222). Object
+            # arrays holding numbers stay valid, and any object dtype
+            # can still be requested explicitly, for example
+            # Quantity(1, dtype=object).
+            raise TypeError(
+                'Quantity data must be numeric, got data that NumPy '
+                'stores as an object array of non-numeric values; '
+                'pass dtype=object to request an object-dtype '
+                'Quantity explicitly'
+            )
+        ret = arr.view(cls)
         ret._dimensionality.update(validate_dimensionality(units))
         return ret
 

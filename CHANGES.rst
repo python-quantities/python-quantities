@@ -2,6 +2,12 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- Constructing a ``Quantity`` from non-numeric data that NumPy can only store as an object array, such as a list of dicts, now raises ``TypeError`` instead of silently creating an object-dtype quantity; object arrays holding numbers remain valid, and any object dtype can still be requested explicitly with ``dtype=object`` (`#222 <https://github.com/python-quantities/python-quantities/issues/222>`_)
+
 ------
 0.17.0
 ------

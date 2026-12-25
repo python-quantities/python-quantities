@@ -81,6 +81,21 @@ class iter_types:
 
 class TestDTypes(TestCase):
 
+    def test_non_numeric_data_rejected(self):
+        # Regression test for issue #222: a list of dicts was silently
+        # stored as an object array, while multiplying the same list by
+        # a unit raised TypeError.
+        with self.assertRaises(TypeError):
+            Quantity([{'x': 3, 'y': 4}, {'x': 3, 'y': 4}], pq.m)
+        with self.assertRaises(TypeError):
+            Quantity({'x': 3}, pq.m)
+        # Object dtype is still available when requested explicitly,
+        # and object arrays holding numbers remain valid.
+        q = Quantity(1, pq.m, dtype=object)
+        self.assertEqual(q.dtype, np.dtype(object))
+        q = Quantity(np.array([1, 2], dtype=object), pq.m)
+        self.assertQuantityEqual(q, [1, 2]*pq.m)
+
     def check_mul(self, m1, m2):
         self.assertQuantityEqual(pq.m*m2, Quantity(m2, 'm'))
 
