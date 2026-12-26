@@ -2,6 +2,7 @@ import numpy as np
 
 from .decorators import with_doc
 from .quantity import Quantity
+from .uncertainquantity import UncertainQuantity
 from .units import dimensionless, radian  # type: ignore[no-redef]
 
 __all__ = [
@@ -202,6 +203,25 @@ def trapz(y, x=None, dx=1.0, axis=-1):
         ret = np.trapezoid(y.magnitude, x=x.magnitude, dx=dx.magnitude, axis=axis)
         return Quantity ( ret, y.units * x.units)
 
+def _trig(func, derivative, x, out):
+    if not isinstance(x, Quantity):
+        return func(x, out)
+
+    # Rescale both the value and its uncertainty before writing to out,
+    # which can be the input itself.
+    angle = x.rescale(radian)
+    result = func(angle, out)
+    if not isinstance(result, Quantity):
+        # A plain ndarray output holds only the magnitudes.
+        result = result.view(type(angle))
+    if isinstance(result, UncertainQuantity):
+        sigma = np.zeros_like(result.magnitude)
+        if isinstance(angle, UncertainQuantity):
+            sigma[...] = np.abs(derivative(angle.magnitude) * angle.uncertainty.magnitude)
+        result.uncertainty = Quantity(sigma)
+    return result
+
+
 @with_doc(np.sin)
 def sin(x, out=None):
     """
@@ -209,10 +229,7 @@ def sin(x, out=None):
 
     Returns a dimensionless quantity.
     """
-    if not isinstance(x, Quantity):
-        return np.sin(x, out)
-
-    return Quantity(np.sin(x.rescale(radian).magnitude, out))
+    return _trig(np.sin, np.cos, x, out)
 
 @with_doc(np.arcsin)
 def arcsin(x, out=None):
@@ -237,10 +254,7 @@ def cos(x, out=None):
 
     Returns a dimensionless quantity.
     """
-    if not isinstance(x, Quantity):
-        return np.cos(x, out)
-
-    return Quantity(np.cos(x.rescale(radian).magnitude))
+    return _trig(np.cos, lambda a: -np.sin(a), x, out)
 
 @with_doc(np.arccos)
 def arccos(x, out=None):
@@ -265,10 +279,7 @@ def tan(x, out=None):
 
     Returns a dimensionless quantity.
     """
-    if not isinstance(x, Quantity):
-        return np.tan(x, out)
-
-    return Quantity(np.tan(x.rescale(radian).magnitude))
+    return _trig(np.tan, lambda a: 1 / np.cos(a)**2, x, out)
 
 @with_doc(np.arctan)
 def arctan(x, out=None):

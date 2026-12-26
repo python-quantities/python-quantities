@@ -219,6 +219,20 @@ multiplicands are uncorrelated. It would be more accurate in this case to use::
    16.0 J**2
    +/-1.6 J**2 (1 sigma)
 
+For angles with uncertainty, use ``pq.sin``, ``pq.cos`` and ``pq.tan``. They
+convert the angle and its uncertainty to radians and use first-order
+propagation, multiplying the uncertainty by the absolute value of the
+derivative. For example, the derivative of sine at zero is one::
+
+   >>> angle = pq.UncertainQuantity(0, pq.rad, 0.01)
+   >>> print(pq.sin(angle))
+   0.0 dimensionless
+   +/-0.01 dimensionless (1 sigma)
+
+When supplying an ``out`` argument, use an ``UncertainQuantity`` to store
+both the result and its uncertainty. Calling ``np.sin``, ``np.cos`` or
+``np.tan`` directly does not propagate the uncertainty.
+
 .. warning::
    Support for uncertainties is incomplete. Uncertainty is propagated
    by the arithmetic operators (``+``, ``-``, ``*``, ``/``, ``**``), by
