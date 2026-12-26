@@ -1,5 +1,6 @@
 import numpy as np
 
+from .. import umath
 from .. import units as pq
 from ..quantity import Quantity
 from ..uncertainquantity import UncertainQuantity
@@ -7,6 +8,38 @@ from .common import TestCase
 
 
 class TestUncertainty(TestCase):
+
+    def test_trigonometric_uncertainty(self):
+        angle = UncertainQuantity([0., 45., 135.], pq.deg, [1., 2., 3.])
+        sigma = np.deg2rad([1., 2., 3.])
+        half = np.sqrt(0.5)
+        for func, values, slopes in (
+                (umath.sin, [0., half, half], [1., half, half]),
+                (umath.cos, [1., half, -half], [0., half, half]),
+                (umath.tan, [0., 1., -1.], [1., 2., 2.])):
+            with self.subTest(func=func):
+                result = func(angle)
+                self.assertIsInstance(result, UncertainQuantity)
+                self.assertQuantityEqual(result, values * pq.dimensionless)
+                self.assertQuantityEqual(result.uncertainty, slopes * sigma * pq.dimensionless)
+        self.assertQuantityEqual(angle.uncertainty, [1., 2., 3.] * pq.deg)
+
+    def test_trigonometric_uncertainty_out(self):
+        angle = UncertainQuantity(np.pi / 6, pq.rad, 0.2)
+        self.assertIs(umath.cos(angle, out=angle), angle)
+        self.assertQuantityEqual(angle, np.sqrt(0.75) * pq.dimensionless)
+        self.assertQuantityEqual(angle.uncertainty, 0.1 * pq.dimensionless)
+
+        angle = UncertainQuantity(0., pq.deg, 1.)
+        out = UncertainQuantity([1., 2.], pq.rad, [3., 4.])
+        self.assertIs(umath.sin(angle, out=out), out)
+        self.assertQuantityEqual(out, [0., 0.] * pq.dimensionless)
+        self.assertQuantityEqual(out.uncertainty, np.deg2rad([1., 1.]) * pq.dimensionless)
+
+        buffer = np.ones(2)
+        result = umath.tan(angle, out=buffer)
+        np.testing.assert_array_equal(buffer, [0., 0.])
+        self.assertQuantityEqual(result.uncertainty, np.deg2rad([1., 1.]) * pq.dimensionless)
 
     def test_creation(self):
         a = UncertainQuantity(1, pq.m)
