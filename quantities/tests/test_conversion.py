@@ -19,6 +19,21 @@ class TestConversion(TestCase):
         self.assertQuantityEqual((10 * pq.deg).rescale(pq.rad), 0.17453293 * pq.rad)
         self.assertQuantityEqual(quantity.Quantity(10, pq.deg).rescale(pq.rad), 0.17453293 * pq.rad)
 
+    def test_turn_rate_to_hertz(self):
+        # One cycle per turn, retaining the direction of rotation.
+        speed = np.array([60.0, -90.0, 7.5, 0.0]) * pq.rpm
+        expected = np.array([1.0, -1.5, 0.125, 0.0]) * pq.Hz
+        self.assertQuantityEqual((speed / pq.turn).rescale(pq.Hz), expected, delta=1e-12)
+        omega = 2 * np.pi * pq.rad / pq.s
+        self.assertQuantityEqual((omega / pq.turn).rescale(pq.Hz), 1 * pq.Hz, delta=1e-12)
+
+    def test_turn_rate_from_hertz(self):
+        frequency = np.array([1.0, -1.5, 0.125, 0.0]) * pq.Hz
+        expected = np.array([60.0, -90.0, 7.5, 0.0]) * pq.rpm
+        self.assertQuantityEqual((frequency * pq.turn).rescale(pq.rpm), expected, delta=1e-12)
+        omega = (1 * pq.Hz * pq.turn).rescale(pq.rad / pq.s)
+        self.assertQuantityEqual(omega, 2 * np.pi * pq.rad / pq.s, delta=1e-12)
+
     def test_rescale_same_units(self):
         # rescaling to the same units should give the same kind of result
         # as rescaling to different units (#42)
