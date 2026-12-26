@@ -39,6 +39,38 @@ non-zero offset, which is not supported in Quantities unit transformation
 framework. 
 
 
+Angular velocity and frequency
+==============================
+
+A shaft rotating at 60 rpm makes one turn per second. Its angular velocity
+is :math:`2\pi` rad/s. If a sensor produces one cycle per turn, the signal
+frequency is 1 Hz.
+
+Quantities defines ``rpm`` as turns per minute, with :math:`2\pi` radians
+per turn. It treats radians as dimensionless and defines ``Hz`` as inverse
+seconds. A direct rescale to Hz therefore keeps the numerical value in
+rad/s. It cannot infer how many cycles the sensor produces per turn.
+
+>>> speed = 60 * pq.rpm
+>>> print(speed.rescale(pq.rad / pq.s))
+6.283185307179586 rad/s
+>>> print(speed.rescale(pq.Hz))
+6.283185307179586 Hz
+
+For one cycle per turn, divide the angular velocity by ``pq.turn`` to
+express the rate in turns per second. Multiply by ``pq.turn`` for the inverse
+conversion.
+
+>>> frequency = (speed / pq.turn).rescale(pq.Hz)
+>>> print(frequency)
+1.0 Hz
+>>> print((frequency * pq.turn).rescale(pq.rpm))
+60.0 rpm
+
+These operations preserve the sign of the rotation rate. For a nonnegative
+signal frequency, use the absolute value of the rotation rate.
+
+
 Trigonometric and other math functions
 ======================================
 

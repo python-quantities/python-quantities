@@ -2,6 +2,14 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- Document how to convert between angular velocity and frequency for one cycle
+  per turn, with examples in both directions (`#174 <https://github.com/python-quantities/python-quantities/issues/174>`_
+  and `#188 <https://github.com/python-quantities/python-quantities/issues/188>`_).
+
 ------
 0.17.0
 ------
