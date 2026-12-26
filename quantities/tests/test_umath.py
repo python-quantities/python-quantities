@@ -90,6 +90,30 @@ class TestUmath(TestCase):
         self.assertEqual(destination.units, pq.m**2)
         self.assertEqual(output.units, pq.m**2)
 
+    def test_bitwise_operators(self):
+        from ..quantity import Quantity
+
+        flags = Quantity([0, 1, 5, 3])
+        self.assertQuantityEqual(flags & 4, Quantity([0, 0, 4, 0]))
+        self.assertQuantityEqual(4 | flags, Quantity([4, 5, 5, 7]))
+        self.assertQuantityEqual(flags ^ Quantity(4), Quantity([4, 5, 1, 7]))
+
+    def test_bitwise_ufuncs(self):
+        from ..quantity import Quantity
+
+        flags = Quantity([0, 1, 5, 3])
+        length = Quantity(4, pq.m)
+        for func in (np.bitwise_and, np.bitwise_or, np.bitwise_xor):
+            with self.subTest(func=func):
+                result = func(flags, 4)
+                self.assertIsInstance(result, Quantity)
+                self.assertQuantityEqual(result, func(flags.magnitude, 4))
+                out = Quantity([0, 0, 0, 0])
+                self.assertIs(func(4, flags, out=out), out)
+                self.assertQuantityEqual(out, result)
+                self.assertRaises(ValueError, func, length, flags)
+                self.assertRaises(ValueError, func, flags, length)
+
     def test_cumprod(self):
         self.assertRaises(ValueError, np.cumprod, self.q)
 

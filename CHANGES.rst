@@ -2,6 +2,12 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- Support bitwise AND, OR and XOR on dimensionless quantities (`#18 <https://github.com/python-quantities/python-quantities/issues/18>`_)
+
 ------
 0.17.0
 ------

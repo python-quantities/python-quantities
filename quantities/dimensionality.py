@@ -367,6 +367,14 @@ p_dict[np.expm1] = _d_dimensionless
 p_dict[np.logaddexp] = _d_dimensionless
 p_dict[np.logaddexp2] = _d_dimensionless
 
+def _d_bitwise(q1, q2, out=None):
+    if getattr(q1, 'dimensionality', None) or getattr(q2, 'dimensionality', None):
+        raise ValueError("bitwise operands must be dimensionless")
+    return Dimensionality()
+p_dict[np.bitwise_and] = _d_bitwise
+p_dict[np.bitwise_or] = _d_bitwise
+p_dict[np.bitwise_xor] = _d_bitwise
+
 def _d_trig(q1, out=None):
     try:
         assert q1.units == unit_registry['radian']
