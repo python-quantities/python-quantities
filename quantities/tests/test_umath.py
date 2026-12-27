@@ -417,3 +417,109 @@ class TestUmath(TestCase):
         arr1 = (998, 999) * pq.m
         arr2 = (1e3, 5e2) * pq.m
         self.assertQuantityEqual(np.minimum(arr1, arr2) - [998, 500]*pq.m, [0, 0]*pq.m)
+
+    def test_dimensionless_ufunc_auto_simplify(self):
+        # Issue #152 / #133: dimensionless-input ufuncs auto-simplify cancelling units
+        ratio = 3 * pq.joule / (2 * pq.cal)
+        self.assertQuantityEqual(np.exp(ratio), np.exp(ratio.simplified))
+        self.assertQuantityEqual(
+            np.exp((1 * pq.ms) / (1 * pq.s)),
+            np.exp(0.001) * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            np.exp((1 * pq.s) / (500 * pq.ms)),
+            np.exp(2.0) * pq.dimensionless,
+        )
+        with np.errstate(over='ignore'):
+            res_inf = np.exp((1 * pq.s) / (1 * pq.ms))
+            self.assertTrue(np.isposinf(res_inf.magnitude))
+            self.assertEqual(res_inf.units, pq.dimensionless)
+
+        self.assertQuantityEqual(
+            np.exp(pq.dimensionless),
+            np.e * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            np.log((1 * pq.s) / (1 * pq.ms)),
+            np.log(1000.0) * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            np.log10((1 * pq.s) / (1 * pq.ms)),
+            3.0 * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            np.log2((1 * pq.km) / (125 * pq.m)),
+            3.0 * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            np.exp2((1 * pq.km) / (500 * pq.m)),
+            4.0 * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            np.expm1((1 * pq.ms) / (1 * pq.s)),
+            np.expm1(0.001) * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            np.log1p((1 * pq.ms) / (1 * pq.s)),
+            np.log1p(0.001) * pq.dimensionless,
+        )
+
+        # Binary dimensionless ufuncs: logaddexp and logaddexp2
+        self.assertQuantityEqual(
+            np.logaddexp((1 * pq.ms) / (1 * pq.s), (2 * pq.mm) / (1 * pq.m)),
+            np.logaddexp(0.001, 0.002) * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            np.logaddexp2((1 * pq.ms) / (1 * pq.s), (2 * pq.mm) / (1 * pq.m)),
+            np.logaddexp2(0.001, 0.002) * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            np.logaddexp(1.0, (1 * pq.ms) / (1 * pq.s)),
+            np.logaddexp(1.0, 0.001) * pq.dimensionless,
+        )
+        self.assertRaises(ValueError, np.logaddexp, 1 * pq.dimensionless, 1 * pq.m)
+        self.assertRaises(ValueError, np.logaddexp, 1 * pq.m, 1 * pq.dimensionless)
+        self.assertRaises(ValueError, np.logaddexp2, 1 * pq.dimensionless, 1 * pq.m)
+
+        out = np.array(0.0) * pq.s
+        self.assertIs(
+            np.logaddexp(1 * pq.dimensionless, (1 * pq.ms) / (1 * pq.s), out=out),
+            out,
+        )
+        self.assertQuantityEqual(out, np.logaddexp(1.0, 0.001) * pq.dimensionless)
+
+        # Failing dimensionless check must not mutate out
+        out = np.array(5.0) * pq.s
+        self.assertRaises(ValueError, np.exp, 1 * pq.m, out=out)
+        self.assertQuantityEqual(out, 5.0 * pq.s)
+
+        # Inverse trig and hyperbolic ufuncs
+        self.assertQuantityEqual(
+            np.arcsin((500 * pq.mm) / (1 * pq.m)),
+            (np.pi / 6) * pq.radian,
+        )
+        self.assertQuantityEqual(
+            np.arccos((500 * pq.mm) / (1 * pq.m)),
+            (np.pi / 3) * pq.radian,
+        )
+        self.assertQuantityEqual(
+            np.arctan((1000 * pq.mm) / (1 * pq.m)),
+            (np.pi / 4) * pq.radian,
+        )
+        self.assertQuantityEqual(
+            np.arcsinh((500 * pq.mm) / (1 * pq.m)),
+            np.arcsinh(0.5) * pq.radian,
+        )
+        self.assertQuantityEqual(
+            np.arccosh((2000 * pq.mm) / (1 * pq.m)),
+            np.arccosh(2.0) * pq.radian,
+        )
+        self.assertQuantityEqual(
+            np.arctanh((500 * pq.mm) / (1 * pq.m)),
+            np.arctanh(0.5) * pq.radian,
+        )
+
+        # Trigonometric ufuncs must NOT auto-simplify (e.g. deg stays rejected)
+        with self.assertRaisesRegex(ValueError, 'expected units of radians, got "deg"'):
+            np.sin(90 * pq.deg)
+        self.assertRaises(ValueError, np.sin, 1 * pq.ms / pq.s)

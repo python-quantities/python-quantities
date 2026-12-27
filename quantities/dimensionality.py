@@ -364,8 +364,13 @@ p_dict[np.log1p] = _d_dimensionless
 p_dict[np.exp] = _d_dimensionless
 p_dict[np.exp2] = _d_dimensionless
 p_dict[np.expm1] = _d_dimensionless
-p_dict[np.logaddexp] = _d_dimensionless
-p_dict[np.logaddexp2] = _d_dimensionless
+
+def _d_dimensionless_binary(q1, q2, out=None):
+    if getattr(q1, 'dimensionality', None) or getattr(q2, 'dimensionality', None):
+        raise ValueError("quantity must be dimensionless")
+    return Dimensionality()
+p_dict[np.logaddexp] = _d_dimensionless_binary
+p_dict[np.logaddexp2] = _d_dimensionless_binary
 
 def _d_trig(q1, out=None):
     try:
@@ -392,3 +397,9 @@ p_dict[np.arccos] = _d_arctrig
 p_dict[np.arccosh] = _d_arctrig
 p_dict[np.arctan] = _d_arctrig
 p_dict[np.arctanh] = _d_arctrig
+
+dimensionless_handlers = (
+    _d_dimensionless,
+    _d_dimensionless_binary,
+    _d_arctrig,
+)

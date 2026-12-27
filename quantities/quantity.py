@@ -8,7 +8,7 @@ import numpy as np
 
 from . import QuantitiesDeprecationWarning, markup
 from .decorators import with_doc
-from .dimensionality import Dimensionality, p_dict
+from .dimensionality import Dimensionality, dimensionless_handlers, p_dict
 from .registry import unit_registry
 
 PREFERRED = []  # List of preferred quantities for each symbol,
@@ -321,6 +321,84 @@ class Quantity(np.ndarray):
         # NumPy 2 no longer calls __array_prepare__ itself, so we call it here,
         # including for Quantity outputs.
         return self.__array_prepare__(obj, context)
+
+    def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
+        out = kwargs.get('out')
+        if out is not None and not isinstance(out, tuple):
+            out = (out,)
+
+        # Defer to non-Quantity duck arrays or Quantity subclasses with a
+        # custom __array_ufunc__.
+        for arg in inputs + (out or ()):
+            if arg is None:
+                continue
+            if not isinstance(arg, np.ndarray):
+                if hasattr(arg, '__array_ufunc__'):
+                    return NotImplemented
+            elif type(arg).__array_ufunc__ not in (
+                np.ndarray.__array_ufunc__,
+                Quantity.__array_ufunc__,
+            ):
+                return NotImplemented
+
+        if method == '__call__' and p_dict.get(ufunc) in dimensionless_handlers:
+            simplified_inputs = []
+            for inp in inputs:
+                if isinstance(inp, Quantity) and inp._dimensionality:
+                    inp = inp.simplified
+                    if inp._dimensionality:
+                        raise ValueError("quantity must be dimensionless")
+                simplified_inputs.append(inp)
+            inputs = tuple(simplified_inputs)
+
+        args = tuple(
+            inp.view(np.ndarray) if isinstance(inp, Quantity) else inp
+            for inp in inputs
+        )
+        call_kwargs = dict(kwargs)
+        if out is not None:
+            call_kwargs['out'] = tuple(
+                o.view(np.ndarray) if isinstance(o, Quantity) else o
+                for o in out
+            )
+        if isinstance(call_kwargs.get('where'), Quantity):
+            call_kwargs['where'] = call_kwargs['where'].view(np.ndarray)
+
+        results = super().__array_ufunc__(ufunc, method, *args, **call_kwargs)
+        if results is NotImplemented or method == 'at':
+            return results
+
+        wrapper = max(
+            (x for x in (out or ()) + inputs if isinstance(x, Quantity)),
+            key=lambda x: x.__array_priority__,
+            default=self,
+        )
+        has_context = method in ('__call__', 'outer')
+
+        if out is None:
+            if ufunc.nout == 1:
+                ctx = (ufunc, inputs, 0) if has_context else None
+                return wrapper.__array_wrap__(np.asarray(results), ctx)
+            return tuple(
+                wrapper.__array_wrap__(
+                    np.asarray(r),
+                    (ufunc, inputs, i) if has_context else None,
+                )
+                for i, r in enumerate(results)
+            )
+
+        objs = inputs + tuple(o for o in out if o is not None)
+        results_tuple = results if ufunc.nout > 1 else (results,)
+        wrapped = []
+        for i, (r, o) in enumerate(zip(results_tuple, out)):
+            ctx = (ufunc, objs, i) if has_context else None
+            if o is None:
+                wrapped.append(wrapper.__array_wrap__(np.asarray(r), ctx))
+            elif isinstance(o, Quantity):
+                wrapped.append(o.__array_wrap__(o, ctx))
+            else:
+                wrapped.append(o)
+        return wrapped[0] if ufunc.nout == 1 else tuple(wrapped)
 
     def __array_function__(self, func, types, args, kwargs):
         # NumPy 2 removed ndarray.ptp, so np.ptp no longer dispatches to
