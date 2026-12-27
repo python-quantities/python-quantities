@@ -209,6 +209,14 @@ class UnitQuantity(Quantity):
     def __rtruediv__(self, other):
         return self.view(Quantity).__rtruediv__(other)
 
+    @with_doc(Quantity.__floordiv__, use_header=False)
+    def __floordiv__(self, other):
+        return self.view(Quantity).__floordiv__(other)
+
+    @with_doc(Quantity.__rfloordiv__, use_header=False)
+    def __rfloordiv__(self, other):
+        return self.view(Quantity).__rfloordiv__(other)
+
     @with_doc(Quantity.__pow__, use_header=False)
     def __pow__(self, other):
         return self.view(Quantity).__pow__(other)
@@ -231,6 +239,10 @@ class UnitQuantity(Quantity):
 
     @with_doc(Quantity.__itruediv__, use_header=False)
     def __itruediv__(self, other):
+        raise TypeError('can not modify protected units')
+
+    @with_doc(Quantity.__ifloordiv__, use_header=False)
+    def __ifloordiv__(self, other):
         raise TypeError('can not modify protected units')
 
     @with_doc(Quantity.__ipow__, use_header=False)

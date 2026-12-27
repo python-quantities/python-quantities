@@ -51,9 +51,46 @@ def get_conversion_factor(from_u, to_u):
     assert from_u.dimensionality == to_u.dimensionality
     return from_u.magnitude / to_u.magnitude
 
+def _find_first_quantity(seq):
+    for item in seq:
+        if isinstance(item, Quantity):
+            return item
+        if isinstance(item, (list, tuple)):
+            found = _find_first_quantity(item)
+            if found is not None:
+                return found
+    return None
+
+def _rescale_sequence_items(seq, target_dim):
+    result = []
+    for item in seq:
+        if isinstance(item, Quantity):
+            if item._dimensionality != target_dim:
+                item = item.rescale(target_dim)
+            result.append(item.magnitude)
+        elif isinstance(item, (list, tuple)):
+            result.append(_rescale_sequence_items(item, target_dim))
+        else:
+            q = Quantity(item)
+            if q._dimensionality != target_dim:
+                q = q.rescale(target_dim)
+            result.append(q.magnitude)
+    return result
+
+def _coerce_sequence(other):
+    if not isinstance(other, (list, tuple)):
+        return other
+    first = _find_first_quantity(other)
+    if first is None:
+        return other
+    target_dim = first._dimensionality
+    magnitudes = _rescale_sequence_items(other, target_dim)
+    return Quantity(np.asarray(magnitudes), target_dim)
+
 def scale_other_units(f):
     @wraps(f)
     def g(self, other, *args):
+        other = _coerce_sequence(other)
         other = np.asanyarray(other)
         if not isinstance(other, Quantity):
             other = other.view(type=Quantity)
@@ -65,6 +102,7 @@ def scale_other_units(f):
 def protected_multiplication(f):
     @wraps(f)
     def g(self, other, *args):
+        other = _coerce_sequence(other)
         if getattr(other, 'dimensionality', None):
             try:
                 assert not isinstance(self.base, Quantity)
@@ -76,6 +114,7 @@ def protected_multiplication(f):
 def check_uniform(f):
     @wraps(f)
     def g(self, other, *args):
+        other = _coerce_sequence(other)
         if getattr(other, 'dimensionality', None):
             raise ValueError("exponent must be dimensionless")
         other = np.asarray(other)
@@ -374,10 +413,19 @@ class Quantity(np.ndarray):
     def __mod__(self, other):
         return super().__mod__(other)
 
+    @with_doc(np.ndarray.__rmod__)
+    @scale_other_units
+    def __rmod__(self, other):
+        return np.remainder(other, self)
+
     @with_doc(np.ndarray.__imod__)
     @scale_other_units
     def __imod__(self, other):
         return super().__imod__(other)
+
+    @with_doc(np.ndarray.__mul__)
+    def __mul__(self, other):
+        return super().__mul__(_coerce_sequence(other))
 
     @with_doc(np.ndarray.__imul__)
     @protected_multiplication
@@ -386,7 +434,11 @@ class Quantity(np.ndarray):
 
     @with_doc(np.ndarray.__rmul__)
     def __rmul__(self, other):
-        return np.multiply(other, self)
+        return np.multiply(_coerce_sequence(other), self)
+
+    @with_doc(np.ndarray.__truediv__)
+    def __truediv__(self, other):
+        return super().__truediv__(_coerce_sequence(other))
 
     @with_doc(np.ndarray.__itruediv__)
     @protected_multiplication
@@ -395,7 +447,20 @@ class Quantity(np.ndarray):
 
     @with_doc(np.ndarray.__rtruediv__)
     def __rtruediv__(self, other):
-        return np.true_divide(other, self)
+        return np.true_divide(_coerce_sequence(other), self)
+
+    @with_doc(np.ndarray.__floordiv__)
+    def __floordiv__(self, other):
+        return super().__floordiv__(_coerce_sequence(other))
+
+    @with_doc(np.ndarray.__ifloordiv__)
+    @protected_multiplication
+    def __ifloordiv__(self, other):
+        return super().__ifloordiv__(other)
+
+    @with_doc(np.ndarray.__rfloordiv__)
+    def __rfloordiv__(self, other):
+        return np.floor_divide(_coerce_sequence(other), self)
 
     @with_doc(np.ndarray.__pow__)
     @check_uniform
