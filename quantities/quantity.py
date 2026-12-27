@@ -61,6 +61,16 @@ def _find_first_quantity(seq):
                 return found
     return None
 
+def _has_uncertain_quantity(seq):
+    from .uncertainquantity import UncertainQuantity
+
+    for item in seq:
+        if isinstance(item, UncertainQuantity):
+            return True
+        if isinstance(item, (list, tuple)) and _has_uncertain_quantity(item):
+            return True
+    return False
+
 def _rescale_sequence_items(seq, target_dim):
     result = []
     for item in seq:
@@ -77,6 +87,34 @@ def _rescale_sequence_items(seq, target_dim):
             result.append(q.magnitude)
     return result
 
+def _rescale_sequence_items_with_uncertainty(seq, target_dim):
+    from .uncertainquantity import UncertainQuantity
+
+    mags = []
+    uncs = []
+    for item in seq:
+        if isinstance(item, UncertainQuantity):
+            if item._dimensionality != target_dim:
+                item = item.rescale(target_dim)
+            mags.append(item.magnitude)
+            uncs.append(item.uncertainty.magnitude)
+        elif isinstance(item, Quantity):
+            if item._dimensionality != target_dim:
+                item = item.rescale(target_dim)
+            mags.append(item.magnitude)
+            uncs.append(np.zeros_like(item.magnitude, dtype=float))
+        elif isinstance(item, (list, tuple)):
+            sub_mags, sub_uncs = _rescale_sequence_items_with_uncertainty(item, target_dim)
+            mags.append(sub_mags)
+            uncs.append(sub_uncs)
+        else:
+            q = Quantity(item)
+            if q._dimensionality != target_dim:
+                q = q.rescale(target_dim)
+            mags.append(q.magnitude)
+            uncs.append(np.zeros_like(q.magnitude, dtype=float))
+    return mags, uncs
+
 def _coerce_sequence(other):
     if not isinstance(other, (list, tuple)):
         return other
@@ -84,6 +122,13 @@ def _coerce_sequence(other):
     if first is None:
         return other
     target_dim = first._dimensionality
+    if _has_uncertain_quantity(other):
+        from .uncertainquantity import UncertainQuantity
+
+        magnitudes, uncertainties = _rescale_sequence_items_with_uncertainty(other, target_dim)
+        return UncertainQuantity(
+            np.asarray(magnitudes), target_dim, np.asarray(uncertainties)
+        )
     magnitudes = _rescale_sequence_items(other, target_dim)
     return Quantity(np.asarray(magnitudes), target_dim)
 
@@ -381,11 +426,15 @@ class Quantity(np.ndarray):
     @with_doc(np.ndarray.__add__)
     @scale_other_units
     def __add__(self, other):
+        if type(self) is not type(other) and hasattr(other, '_uncertainty'):
+            return other.__radd__(self)
         return super().__add__(other)
 
     @with_doc(np.ndarray.__radd__)
     @scale_other_units
     def __radd__(self, other):
+        if type(self) is not type(other) and hasattr(other, '_uncertainty'):
+            return other.__add__(self)
         return np.add(other, self)
 
     @with_doc(np.ndarray.__iadd__)
@@ -396,11 +445,15 @@ class Quantity(np.ndarray):
     @with_doc(np.ndarray.__sub__)
     @scale_other_units
     def __sub__(self, other):
+        if type(self) is not type(other) and hasattr(other, '_uncertainty'):
+            return other.__rsub__(self)
         return super().__sub__(other)
 
     @with_doc(np.ndarray.__rsub__)
     @scale_other_units
     def __rsub__(self, other):
+        if type(self) is not type(other) and hasattr(other, '_uncertainty'):
+            return other.__sub__(self)
         return np.subtract(other, self)
 
     @with_doc(np.ndarray.__isub__)
@@ -425,7 +478,10 @@ class Quantity(np.ndarray):
 
     @with_doc(np.ndarray.__mul__)
     def __mul__(self, other):
-        return super().__mul__(_coerce_sequence(other))
+        coerced = _coerce_sequence(other)
+        if type(self) is not type(coerced) and hasattr(coerced, '_uncertainty'):
+            return coerced.__rmul__(self)
+        return super().__mul__(coerced)
 
     @with_doc(np.ndarray.__imul__)
     @protected_multiplication
@@ -434,11 +490,17 @@ class Quantity(np.ndarray):
 
     @with_doc(np.ndarray.__rmul__)
     def __rmul__(self, other):
-        return np.multiply(_coerce_sequence(other), self)
+        coerced = _coerce_sequence(other)
+        if type(self) is not type(coerced) and hasattr(coerced, '_uncertainty'):
+            return coerced.__mul__(self)
+        return np.multiply(coerced, self)
 
     @with_doc(np.ndarray.__truediv__)
     def __truediv__(self, other):
-        return super().__truediv__(_coerce_sequence(other))
+        coerced = _coerce_sequence(other)
+        if type(self) is not type(coerced) and hasattr(coerced, '_uncertainty'):
+            return coerced.__rtruediv__(self)
+        return super().__truediv__(coerced)
 
     @with_doc(np.ndarray.__itruediv__)
     @protected_multiplication
@@ -447,7 +509,10 @@ class Quantity(np.ndarray):
 
     @with_doc(np.ndarray.__rtruediv__)
     def __rtruediv__(self, other):
-        return np.true_divide(_coerce_sequence(other), self)
+        coerced = _coerce_sequence(other)
+        if type(self) is not type(coerced) and hasattr(coerced, '_uncertainty'):
+            return coerced.__truediv__(self)
+        return np.true_divide(coerced, self)
 
     @with_doc(np.ndarray.__floordiv__)
     def __floordiv__(self, other):
