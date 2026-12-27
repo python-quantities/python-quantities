@@ -146,13 +146,35 @@ class UncertainQuantity(Quantity):
     def __truediv__(self, other):
         res = super().__truediv__(other)
         try:
-            sru = self.relative_uncertainty
-            oru = other.relative_uncertainty
-            ru = (sru**2+oru**2)**0.5
-            u = res.view(Quantity) * ru
+            other_uncertainty = other.uncertainty
         except AttributeError:
             other = np.asanyarray(other)
             u = (self.uncertainty**2/other**2)**0.5
+        else:
+            operands = (self, other, self.uncertainty, other_uncertainty)
+            is_complex = any(np.iscomplexobj(q) for q in operands) or any(
+                np.iscomplexobj(value)
+                for q in operands if q.dtype.kind == 'O'
+                for value in q.flat
+            )
+            if is_complex:
+                # Preserve the established complex square-root branch convention.
+                sru = self.relative_uncertainty
+                oru = other.relative_uncertainty
+                u = res.view(Quantity) * (sru**2 + oru**2)**0.5
+            else:
+                # written in terms of the absolute uncertainties, so that the
+                # result is not negative and a zero numerator is allowed
+                su = self.uncertainty.magnitude
+                ou = res.magnitude * other_uncertainty.magnitude
+                if su.dtype.kind == 'O' or ou.dtype.kind == 'O':
+                    # np.hypot does not accept object arrays
+                    total = (su**2 + ou**2)**0.5
+                else:
+                    total = np.hypot(su, ou)
+                u = Quantity(
+                    total / np.abs(other.magnitude), res.dimensionality
+                )
 
         res._uncertainty = u
         return res
@@ -168,7 +190,14 @@ class UncertainQuantity(Quantity):
     @with_doc(Quantity.__pow__, use_header=False)
     def __pow__(self, other):
         res = super().__pow__(other)
-        res.uncertainty = res.view(Quantity) * other * self.relative_uncertainty
+        exponent = np.asarray(other, dtype=float)
+        magnitude = np.asarray(self.magnitude)
+        magnitude = magnitude.astype(np.result_type(magnitude, exponent))
+        sigma = self.uncertainty.magnitude
+        with np.errstate(divide='ignore', invalid='ignore'):
+            derivative = np.abs(exponent * magnitude**(exponent - 1))
+            u = np.where((sigma == 0) | (exponent == 0), 0, derivative * sigma)
+        res.uncertainty = Quantity(u, res.dimensionality)
         return res
 
     @with_doc(Quantity.__getitem__, use_header=False)
@@ -236,41 +265,50 @@ class UncertainQuantity(Quantity):
     def sqrt(self, out=None):
         return self**0.5
 
+    def _select(self, argfunc, axis):
+        """
+        Return the elements picked by argfunc, with their uncertainties.
+        """
+        if axis is None:
+            return self[np.unravel_index(argfunc(self.magnitude), self.shape)]
+        index = np.expand_dims(argfunc(self.magnitude, axis=axis), axis)
+        value, uncertainty = (
+            np.take_along_axis(a, index, axis).squeeze(axis)
+            for a in (self.magnitude, self.uncertainty.magnitude)
+        )
+        return UncertainQuantity(value, self.dimensionality, uncertainty, dtype=self.dtype)
+
     @with_doc(np.ndarray.max)
     def max(self, axis=None, out=None):
-        idx = np.unravel_index(np.argmax(self.magnitude), self.shape)
-        return self[idx]
+        return self._select(np.argmax, axis)
 
     @with_doc(np.nanmax)
     def nanmax(self, axis=None, out=None):
-        idx = np.unravel_index(np.nanargmax(self.magnitude), self.shape)
-        return self[idx]
+        return self._select(np.nanargmax, axis)
 
     @with_doc(np.ndarray.min)
     def min(self, axis=None, out=None):
-        idx = np.unravel_index(np.argmin(self.magnitude), self.shape)
-        return self[idx]
+        return self._select(np.argmin, axis)
 
     @with_doc(np.nanmin)
     def nanmin(self, axis=None, out=None):
-        idx = np.unravel_index(np.nanargmin(self.magnitude), self.shape)
-        return self[idx]
+        return self._select(np.nanargmin, axis)
 
     @with_doc(np.ndarray.argmin)
     def argmin(self,axis=None, out=None):
-        return self.magnitude.argmin()
+        return self.magnitude.argmin(axis)
 
     @with_doc(np.ndarray.argmax)
     def argmax(self,axis=None, out=None):
-        return self.magnitude.argmax()
+        return self.magnitude.argmax(axis)
 
     @with_doc(np.nanargmin)
     def nanargmin(self,axis=None, out=None):
-        return np.nanargmin(self.magnitude)
+        return np.nanargmin(self.magnitude, axis)
 
     @with_doc(np.nanargmax)
     def nanargmax(self,axis=None, out=None):
-        return np.nanargmax(self.magnitude)
+        return np.nanargmax(self.magnitude, axis)
 
     def __setstate__(self, state):
         ndarray_state = state[:-2]

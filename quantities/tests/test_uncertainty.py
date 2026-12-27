@@ -180,3 +180,59 @@ class TestUncertainty(TestCase):
         self.assertQuantityEqual(nanuq.nanmax(), 4*pq.m) # max
         self.assertQuantityEqual(nanuq.nanargmin(), 0) # argmin
         self.assertQuantityEqual(nanuq.nanargmax(), 3) # argmax
+
+    def test_divide_and_power_uncertainty_is_not_negative(self):
+        a = UncertainQuantity(2.0, pq.m, 0.1)
+        b = UncertainQuantity(-2.0, pq.m, 0.1)
+        c = UncertainQuantity(-6.0, pq.m, 0.1)
+        d = UncertainQuantity(3.0, pq.s, 0.2)
+        self.assertQuantityEqual((a**-1).uncertainty, 0.025/pq.m)
+        self.assertQuantityEqual((b**2).uncertainty, 0.4*pq.m**2)
+        self.assertQuantityEqual(
+            (c/d).uncertainty, ((0.1/3)**2 + (6*0.2/9)**2)**0.5*pq.m/pq.s
+        )
+
+    def test_divide_and_power_of_zero(self):
+        zero = UncertainQuantity(0.0, pq.m, 0.1)
+        d = UncertainQuantity(2.0, pq.s, 0.2)
+        self.assertQuantityEqual((zero**2).uncertainty, 0.0*pq.m**2)
+        self.assertQuantityEqual((zero**1).uncertainty, 0.1*pq.m)
+        self.assertQuantityEqual((zero**0).uncertainty, 0.0*pq.dimensionless)
+        self.assertQuantityEqual((zero/d).uncertainty, 0.05*pq.m/pq.s)
+
+    def test_extrema_along_an_axis(self):
+        q = UncertainQuantity([[1.0, 9.0], [5.0, 2.0]], pq.m, [[0.1, 0.2], [0.3, 0.4]])
+        for name, value, uncertainty, index in (
+            ('max', [5.0, 9.0], [0.3, 0.2], [1, 0]),
+            ('min', [1.0, 2.0], [0.1, 0.4], [0, 1]),
+        ):
+            for prefix in ('', 'nan'):
+                result = getattr(q, prefix + name)(axis=0)
+                self.assertQuantityEqual(result, value*pq.m)
+                self.assertQuantityEqual(result.uncertainty, uncertainty*pq.m)
+                arg = getattr(q, prefix + 'arg' + name)(axis=0)
+                self.assertEqual(arg.tolist(), index)
+
+    def test_divide_real_objects(self):
+        a = UncertainQuantity([3., -4., 0.], pq.m, [.2, .3, .2], dtype=object)
+        b = UncertainQuantity([4., 3., 4.], pq.s, [.4, .5, .4], dtype=object)
+        result = a / b
+        expected = [
+            ((.2/4)**2 + (3*.4/16)**2)**.5,
+            ((.3/3)**2 + (4*.5/9)**2)**.5,
+            .05,
+        ]
+        np.testing.assert_allclose(
+            np.asarray(result.uncertainty.magnitude, dtype=float), expected
+        )
+
+    def test_divide_complex(self):
+        for dtype in (complex, object):
+            a = UncertainQuantity([2 + 1j], pq.m, [.1], dtype=dtype)
+            b = UncertainQuantity([3 - 1j], pq.s, [.2], dtype=dtype)
+            result = a / b
+            relative = ((.1/(2 + 1j))**2 + (.2/(3 - 1j))**2)**.5
+            np.testing.assert_allclose(
+                np.asarray(result.uncertainty.magnitude, dtype=complex),
+                [(2 + 1j)/(3 - 1j)*relative],
+            )
