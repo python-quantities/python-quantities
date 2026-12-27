@@ -1,4 +1,4 @@
-from typing import Any, Optional
+﻿from typing import Any, Optional
 
 import numpy as np
 import numpy.typing as npt
@@ -19,6 +19,10 @@ def get_conversion_factor(from_u: Quantity, to_u: Quantity) -> float:
 
 
 def scale_other_units(f: Any) -> None:
+    ...
+
+
+def _coerce_sequence(other: Any) -> Any:
     ...
 
 
