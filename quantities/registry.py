@@ -26,12 +26,22 @@ class UnitRegistry:
             self.__dict__ = self.__shared_state
             self.__context = {}
 
+        def _is_valid_node(self, node):
+            if not isinstance(node, self.whitelist):
+                return False
+            if isinstance(node, ast.Constant):
+                return isinstance(node.value, (int, float)) and not isinstance(node.value, bool)
+            return True
+
         def __getitem__(self, string):
             # This approach to avoiding arbitrary evaluation of code is based on https://stackoverflow.com/a/11952618
             # by https://stackoverflow.com/users/567292/ecatmur
             stripped_string = string.strip()  # discard leading or trailing spaces before parsing
-            tree = ast.parse(stripped_string, mode="eval")
-            valid = all(isinstance(node, self.whitelist) for node in ast.walk(tree))
+            try:
+                tree = ast.parse(stripped_string, mode="eval")
+            except SyntaxError:
+                raise LookupError(f'Unable to parse units: "{string}"')
+            valid = all(self._is_valid_node(node) for node in ast.walk(tree))
             if valid:
                 try:
                     item = eval(
@@ -70,6 +80,8 @@ class UnitRegistry:
 
     def __getitem__(self, label):
         """Parses a string description of a unit e.g., 'g/cc'"""
+        if not isinstance(label, str):
+            raise TypeError(f'unit label must be a str, got {type(label).__name__}')
 
         label = self.__regex.sub(
             r"\g<1>*\g<2>", label.replace('^', '**').replace('·', '*'))
