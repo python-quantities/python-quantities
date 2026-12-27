@@ -2,6 +2,7 @@ import pytest
 
 from .. import units as pq
 from ..quantity import Quantity
+from ..registry import unit_registry
 from .common import TestCase
 
 
@@ -39,6 +40,30 @@ class TestUnits(TestCase):
         with pytest.raises(LookupError) as exc_info:
             pq.CompoundUnit("exec(\"print('Hello there.')\\nprint('General Wasabi!')\")")
             assert "Wasabi" in str(exc_info.value)
+
+    def test_registry_invalid_labels(self):
+        with self.assertRaises(TypeError):
+            unit_registry[b'mV']
+        with self.assertRaises(TypeError):
+            unit_registry[123]
+
+        for bad_label in (str(b'mV'), "'mV'", 'True', 'False', 'None', '1/', '   '):
+            with self.subTest(label=bad_label):
+                with self.assertRaises(LookupError):
+                    unit_registry[bad_label]
+
+        with self.assertRaises(LookupError):
+            Quantity(1, str(b'mV'))
+        with self.assertRaises(TypeError):
+            Quantity(1, b'mV')
+
+        self.assertQuantityEqual(unit_registry['mV'], pq.mV)
+        self.assertQuantityEqual(unit_registry['1/s'], 1 / pq.s)
+        self.assertQuantityEqual(unit_registry['m**2'], pq.m**2)
+        self.assertQuantityEqual(unit_registry['m^-1'], pq.m**-1)
+        self.assertQuantityEqual(unit_registry['m**0.5'], pq.m**0.5)
+        self.assertIs(unit_registry['UnitQuantity'], pq.UnitQuantity)
+        self.assertIs(unit_registry['CompoundUnit'], pq.CompoundUnit)
 
 
 class TestForceUnits(TestCase):
