@@ -2,6 +2,12 @@
 Changes
 =======
 
+-----------
+Unreleased
+-----------
+
+- Validate unit label types and allowed AST constant nodes in ``UnitRegistry`` to prevent invalid unit names and arbitrary expression evaluation (`#117 <https://github.com/python-quantities/python-quantities/issues/117>`_)
+
 ------
 0.17.0
 ------
