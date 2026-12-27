@@ -523,3 +523,26 @@ class TestUmath(TestCase):
         with self.assertRaisesRegex(ValueError, 'expected units of radians, got "deg"'):
             np.sin(90 * pq.deg)
         self.assertRaises(ValueError, np.sin, 1 * pq.ms / pq.s)
+
+    def test_ufunc_out_plain_ndarray_validates_units(self):
+        out_plain = np.array([99.0])
+        with self.assertRaisesRegex(ValueError, 'expected units of radians, got "deg"'):
+            np.sin(90 * pq.deg, out=out_plain)
+        np.testing.assert_array_equal(out_plain, [99.0])
+
+        with self.assertRaises(ValueError):
+            np.add(1 * pq.m, 1 * pq.s, out=out_plain)
+        np.testing.assert_array_equal(out_plain, [99.0])
+
+        out_q = np.array([5.0]) * pq.m
+        with self.assertRaisesRegex(ValueError, 'expected units of radians, got "deg"'):
+            np.sin(90 * pq.deg, out=out_q)
+        self.assertQuantityEqual(out_q, [5.0] * pq.m)
+
+        res_exp = np.exp((1 * pq.ms) / (1 * pq.s), out=out_plain)
+        self.assertIs(res_exp, out_plain)
+        np.testing.assert_allclose(out_plain, [np.exp(0.001)])
+
+        res_mul = np.multiply(2 * pq.m, 3 * pq.s, out=out_plain)
+        self.assertIs(res_mul, out_plain)
+        np.testing.assert_allclose(out_plain, [6.0])

@@ -351,6 +351,26 @@ class Quantity(np.ndarray):
                 simplified_inputs.append(inp)
             inputs = tuple(simplified_inputs)
 
+        has_context = method in ('__call__', 'outer')
+        objs = inputs + tuple(o for o in (out or ()) if o is not None)
+        if has_context and not ufunc.__name__.startswith('is'):
+            try:
+                dimensionality = p_dict[ufunc](*objs)
+            except KeyError:
+                raise ValueError(
+                    f"""ufunc {ufunc!r} not supported by quantities
+                please file a bug report at https://github.com/python-quantities
+                """
+                )
+            if out is not None:
+                for o in out:
+                    if (
+                        isinstance(o, Quantity)
+                        and isinstance(o.base, Quantity)
+                        and o._dimensionality != dimensionality
+                    ):
+                        raise ValueError('can not modify units of a view of a Quantity')
+
         args = tuple(
             inp.view(np.ndarray) if isinstance(inp, Quantity) else inp
             for inp in inputs
@@ -373,7 +393,6 @@ class Quantity(np.ndarray):
             key=lambda x: x.__array_priority__,
             default=self,
         )
-        has_context = method in ('__call__', 'outer')
 
         if out is None:
             if ufunc.nout == 1:
@@ -387,7 +406,6 @@ class Quantity(np.ndarray):
                 for i, r in enumerate(results)
             )
 
-        objs = inputs + tuple(o for o in out if o is not None)
         results_tuple = results if ufunc.nout > 1 else (results,)
         wrapped = []
         for i, (r, o) in enumerate(zip(results_tuple, out)):
