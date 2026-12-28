@@ -2,6 +2,12 @@
 Changes
 =======
 
+-----------
+Unreleased
+-----------
+
+- Preserve and rescale units (and uncertainties for ``UncertainQuantity`` elements) when sequences of ``Quantity`` objects are used in arithmetic operations (`#110 <https://github.com/python-quantities/python-quantities/issues/110>`_)
+
 ------
 0.17.0
 ------

@@ -180,3 +180,45 @@ class TestUncertainty(TestCase):
         self.assertQuantityEqual(nanuq.nanmax(), 4*pq.m) # max
         self.assertQuantityEqual(nanuq.nanargmin(), 0) # argmin
         self.assertQuantityEqual(nanuq.nanargmax(), 3) # argmax
+
+    def test_sequence_arithmetic_preserves_uncertainty(self):
+        # Mixed units and mixed exact + uncertain elements in sequences
+        seq_uq = [
+            UncertainQuantity(1.0, pq.m, 0.1),
+            UncertainQuantity(100.0, pq.cm, 10.0),
+        ]
+        seq_mixed = [
+            UncertainQuantity(2.0, pq.m, 0.2),
+            100.0 * pq.cm,
+        ]
+        q = 2.0 * pq.m
+        uq = UncertainQuantity(2.0, pq.m, 0.5)
+
+        for res, expected_mag, expected_u, expected_unit in [
+            (q + seq_uq, [3.0, 3.0], [0.1, 0.1], pq.m),
+            (seq_uq + q, [3.0, 3.0], [0.1, 0.1], pq.m),
+            (q - seq_uq, [1.0, 1.0], [0.1, 0.1], pq.m),
+            (seq_uq - q, [-1.0, -1.0], [0.1, 0.1], pq.m),
+            (q * seq_uq, [2.0, 2.0], [0.2, 0.2], pq.m**2),
+            (seq_uq * q, [2.0, 2.0], [0.2, 0.2], pq.m**2),
+            (q / seq_uq, [2.0, 2.0], [0.2, 0.2], pq.dimensionless),
+            (seq_uq / q, [0.5, 0.5], [0.05, 0.05], pq.dimensionless),
+            (q + seq_mixed, [4.0, 3.0], [0.2, 0.0], pq.m),
+            (q * seq_mixed, [4.0, 2.0], [0.4, 0.0], pq.m**2),
+            (uq + seq_uq, [3.0, 3.0], [np.hypot(0.5, 0.1), np.hypot(0.5, 0.1)], pq.m),
+            (
+                uq * seq_uq,
+                [2.0, 2.0],
+                [2.0 * np.hypot(0.5 / 2.0, 0.1 / 1.0), 2.0 * np.hypot(0.5 / 2.0, 0.1 / 1.0)],
+                pq.m**2,
+            ),
+            (
+                uq / seq_uq,
+                [2.0, 2.0],
+                [2.0 * np.hypot(0.5 / 2.0, 0.1 / 1.0), 2.0 * np.hypot(0.5 / 2.0, 0.1 / 1.0)],
+                pq.dimensionless,
+            ),
+        ]:
+            self.assertIsInstance(res, UncertainQuantity)
+            self.assertQuantityEqual(res, expected_mag * expected_unit)
+            self.assertQuantityEqual(res.uncertainty, expected_u * expected_unit)

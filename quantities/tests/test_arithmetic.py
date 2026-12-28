@@ -460,3 +460,95 @@ class TestDTypes(TestCase):
         b = np.array([1, 2, 3, 4, 5]) * pq.kg
         b **= 3
         self.assertQuantityEqual(b, np.array([1, 8, 27, 64, 125]) * pq.kg**3)
+
+    def test_sequence_of_quantities_arithmetic(self):
+        # Issue #110: sequences containing Quantities must preserve and rescale element units
+        self.assertQuantityEqual(
+            [1000 * pq.metre, 1 * pq.kilometre] / pq.metre,
+            [1000., 1000.] * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            (1000 * pq.metre, 1 * pq.kilometre) / pq.metre,
+            [1000., 1000.] * pq.dimensionless,
+        )
+        self.assertTrue(
+            np.all(
+                [1000 * pq.metre, 1 * pq.kilometre] / pq.metre
+                == [1000., 1000.] * pq.dimensionless
+            )
+        )
+        self.assertQuantityEqual(
+            [1000 * pq.m, 1 * pq.km] / (2 * pq.m),
+            [500., 500.] * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            [1000 * pq.m, 1 * pq.km] / (2 * pq.s),
+            [500., 500.] * pq.m / pq.s,
+        )
+        self.assertQuantityEqual(
+            (2000 * pq.m) / [1000 * pq.m, 1 * pq.km],
+            [2., 2.] * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            pq.m / [1000 * pq.m, 1 * pq.km],
+            [0.001, 0.001] * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            [1000 * pq.m, 1 * pq.km] // (300 * pq.m),
+            [3., 3.] * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            [1000 * pq.m, 1 * pq.km] // pq.m,
+            [1000., 1000.] * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            (2000 * pq.m) // [1000 * pq.m, 1 * pq.km],
+            [2., 2.] * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            [1000 * pq.m, 1 * pq.km] * pq.s,
+            [1000., 1000.] * pq.m * pq.s,
+        )
+        self.assertQuantityEqual(
+            pq.s * [1000 * pq.m, 1 * pq.km],
+            [1000., 1000.] * pq.m * pq.s,
+        )
+        self.assertQuantityEqual(
+            (2 * pq.s) * [1000 * pq.m, 1 * pq.km],
+            [2000., 2000.] * pq.m * pq.s,
+        )
+        self.assertQuantityEqual(
+            [1000 * pq.m, 1 * pq.km] + 1 * pq.m,
+            [1001., 1001.] * pq.m,
+        )
+        self.assertQuantityEqual(
+            1 * pq.m + [1000 * pq.m, 1 * pq.km],
+            [1001., 1001.] * pq.m,
+        )
+        self.assertQuantityEqual(
+            [1000 * pq.m, 1 * pq.km] - 1 * pq.m,
+            [999., 999.] * pq.m,
+        )
+        self.assertQuantityEqual(
+            [1000 * pq.m, 1 * pq.km] % (300 * pq.m),
+            [100., 100.] * pq.m,
+        )
+        self.assertQuantityEqual(
+            [[1 * pq.m, 1 * pq.km], [100 * pq.cm, 2 * pq.m]] / pq.m,
+            [[1., 1000.], [1., 2.]] * pq.dimensionless,
+        )
+        self.assertQuantityEqual(
+            [1 * pq.dimensionless, 2] / pq.m,
+            [1., 2.] / pq.m,
+        )
+
+        x = [2000., 2000.] * pq.m
+        x /= [1000 * pq.m, 1 * pq.km]
+        self.assertQuantityEqual(x, [2., 2.] * pq.dimensionless)
+
+        self.assertRaises(ValueError, lambda: [1 * pq.m, 1 * pq.s] / pq.m)
+        self.assertRaises(ValueError, lambda: [1 * pq.m, 1] / pq.m)
+        self.assertRaises(ValueError, lambda: [1, 1 * pq.m] / pq.m)
+        self.assertRaises(ValueError, lambda: [1 * pq.m, 1 * pq.s] + 1 * pq.m)
+        self.assertRaises(ValueError, lambda: (2 * pq.m) ** [1 * pq.s, 1 * pq.s])
+        self.assertRaises(TypeError, op.ifloordiv, pq.m, 2)

@@ -7,7 +7,7 @@ import numpy as np
 
 from . import QuantitiesDeprecationWarning, markup
 from .decorators import with_doc
-from .quantity import Quantity, scale_other_units
+from .quantity import Quantity, _coerce_sequence, scale_other_units
 
 
 def _uncertainty_of(q):
@@ -122,6 +122,7 @@ class UncertainQuantity(Quantity):
 
     @with_doc(Quantity.__mul__, use_header=False)
     def __mul__(self, other):
+        other = _coerce_sequence(other)
         res = super().__mul__(other)
         try:
             sru = self.relative_uncertainty
@@ -144,6 +145,7 @@ class UncertainQuantity(Quantity):
 
     @with_doc(Quantity.__truediv__, use_header=False)
     def __truediv__(self, other):
+        other = _coerce_sequence(other)
         res = super().__truediv__(other)
         try:
             sru = self.relative_uncertainty
