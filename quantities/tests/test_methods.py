@@ -179,6 +179,16 @@ class TestQuantityMethods(TestCase):
         self.methodWithOut('min', [1, 2] * pq.m, axis=0)
         self.methodWithOut('min', [1, 3] * pq.m, axis=1)
 
+    def test_min_keepdims(self):
+        expected = [[1], [3]] * pq.m
+        self.methodWithOut('min', expected, axis=1, keepdims=True)
+        self.assertQuantityEqual(np.min(self.q, axis=1, keepdims=True), expected)
+
+    def test_max_keepdims(self):
+        expected = [[2], [4]] * pq.m
+        self.methodWithOut('max', expected, axis=1, keepdims=True)
+        self.assertQuantityEqual(np.max(self.q, axis=1, keepdims=True), expected)
+
     def test_nanmin(self):
         q = np.append(self.q, np.nan) * self.q.units
         self.assertQuantityEqual(q.nanmin(), 1*pq.m)

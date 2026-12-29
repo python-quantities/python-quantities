@@ -2,6 +2,12 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- Support ``keepdims`` for Quantity minimum and maximum reductions, including ``np.min`` and ``np.max``.
+
 ------
 0.17.0
 ------
