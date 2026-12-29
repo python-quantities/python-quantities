@@ -536,11 +536,11 @@ class Quantity(np.ndarray):
 
     @with_doc(np.ndarray.fill)
     def fill(self, value):
+        dim = getattr(value, 'dimensionality', self._dimensionality)
+        if isinstance(self.base, Quantity) and dim != self._dimensionality:
+            raise ValueError('can not modify units of a view of a Quantity')
         self.magnitude.fill(value)
-        try:
-            self._dimensionality = value.dimensionality
-        except AttributeError:
-            pass
+        self._dimensionality = dim
 
     @with_doc(np.ndarray.put)
     def put(self, indicies, values, mode='raise', dtype='d'):

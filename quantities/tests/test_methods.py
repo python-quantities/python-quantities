@@ -32,6 +32,19 @@ class TestQuantityMethods(TestCase):
         self.q.fill(5)
         self.assertQuantityEqual(self.q, [[5, 5], [5, 5]] * pq.ft)
 
+    def test_fill_view_preserves_units(self):
+        view = self.q[:, 1]
+        for value in (25 * pq.cm, 2 * pq.s):
+            with self.assertRaisesRegex(ValueError, 'modify units of a view'):
+                view.fill(value)
+            self.assertQuantityEqual(self.q, [[1, 2], [3, 4]] * pq.m)
+            self.assertEqual(view.units, pq.m)
+
+        view.fill(5 * pq.m)
+        self.assertQuantityEqual(self.q, [[1, 5], [3, 5]] * pq.m)
+        view.fill(6)
+        self.assertQuantityEqual(self.q, [[1, 6], [3, 6]] * pq.m)
+
     def test_reshape(self):
         self.assertQuantityEqual(self.q.reshape([1,4]), [[1, 2, 3, 4]] * pq.m)
 
