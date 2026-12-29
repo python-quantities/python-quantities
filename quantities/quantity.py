@@ -578,8 +578,10 @@ class Quantity(np.ndarray):
         return self.magnitude.nonzero()
 
     @with_doc(np.ndarray.max)
-    def max(self, axis=None, out=None):
-        ret = self.magnitude.max(axis, None if out is None else out.magnitude)
+    def max(self, axis=None, out=None, keepdims=False):
+        ret = self.magnitude.max(
+            axis, None if out is None else out.magnitude, keepdims=keepdims
+        )
         dim = self.dimensionality
         if out is None:
             return Quantity(ret, dim)
@@ -604,8 +606,10 @@ class Quantity(np.ndarray):
         return out
 
     @with_doc(np.ndarray.min)
-    def min(self, axis=None, out=None):
-        ret = self.magnitude.min(axis, None if out is None else out.magnitude)
+    def min(self, axis=None, out=None, keepdims=False):
+        ret = self.magnitude.min(
+            axis, None if out is None else out.magnitude, keepdims=keepdims
+        )
         dim = self.dimensionality
         if out is None:
             return Quantity(ret, dim)
