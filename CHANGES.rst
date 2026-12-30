@@ -2,6 +2,12 @@
 Changes
 =======
 
+-----------
+Unreleased
+-----------
+
+- Auto-simplify cancelling dimensionless inputs in dimensionless math ufuncs and validate ufunc units before mutating any ``out`` array, including plain ``ndarray`` outputs when every input has units (`#152 <https://github.com/python-quantities/python-quantities/issues/152>`_)
+
 ------
 0.17.0
 ------

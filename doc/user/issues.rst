@@ -61,13 +61,18 @@ quantities function, which accepts any angular units::
 
 For an exhaustive list of these functions, see `pq.umath`.
 
-Similarly, `np.exp`, `np.log` and related functions require a dimensionless
-argument. Quantities whose units cancel out but are not plain
-`dimensionless`, such as `ms/s`, are currently rejected by these functions
-and by the trigonometric ufuncs. Use `.simplified` to reduce them first::
+Similarly, quantities whose units cancel out but are not plain
+`dimensionless`, such as `ms/s`, are rejected by the trigonometric ufuncs.
+Use `.simplified` to reduce them first::
 
   >>> np.sin((1 * pq.ms / pq.s).simplified)
   array(0.001) * dimensionless
+
+Dimensionless math ufuncs such as `np.exp`, `np.log`, and `np.arcsin`
+automatically simplify cancelling units before evaluating::
+
+  >>> np.log10(1 * pq.s / pq.ms)
+  array(3.) * dimensionless
 
 numpy ufuncs that quantities does not know about raise a `ValueError`
 instead of silently ignoring the units.
