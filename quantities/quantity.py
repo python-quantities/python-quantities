@@ -353,7 +353,16 @@ class Quantity(np.ndarray):
 
         has_context = method in ('__call__', 'outer')
         objs = inputs + tuple(o for o in (out or ()) if o is not None)
-        if has_context and not ufunc.__name__.startswith('is'):
+        check_units = has_context and not ufunc.__name__.startswith('is')
+        if check_units and out is not None and all(
+            o is not None and not isinstance(o, Quantity) for o in out
+        ):
+            # The result has no units to set, so only reject inputs that are known
+            # to be incompatible. In `arr += q`, the units of arr aren't known.
+            check_units = ufunc in p_dict and all(
+                isinstance(inp, Quantity) for inp in inputs
+            )
+        if check_units:
             try:
                 dimensionality = p_dict[ufunc](*objs)
             except KeyError:

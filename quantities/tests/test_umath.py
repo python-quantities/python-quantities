@@ -546,3 +546,43 @@ class TestUmath(TestCase):
         res_mul = np.multiply(2 * pq.m, 3 * pq.s, out=out_plain)
         self.assertIs(res_mul, out_plain)
         np.testing.assert_allclose(out_plain, [6.0])
+
+    def test_ufunc_out_plain_ndarray_with_plain_input(self):
+        # The units of a plain array aren't known, so they can't be checked.
+        q = [1.0, 2.0] * pq.m
+        arr = np.array([10.0, 10.0])
+        orig = arr
+        arr += q
+        arr += q
+        np.testing.assert_array_equal(arr, [12.0, 14.0])
+        arr -= q
+        np.testing.assert_array_equal(arr, [11.0, 12.0])
+        arr %= q * 4
+        np.testing.assert_array_equal(arr, [3.0, 4.0])
+        self.assertIs(arr, orig)
+        self.assertIs(type(arr), np.ndarray)
+
+        out = np.zeros(2)
+        self.assertIs(np.add(np.ones(2), q, out=out), out)
+        np.testing.assert_array_equal(out, [2.0, 3.0])
+        np.add(q, 1.0, out=out)
+        np.testing.assert_array_equal(out, [2.0, 3.0])
+
+        out_bool = np.zeros(2, dtype=bool)
+        np.greater(np.array([0.0, 3.0]), q, out=out_bool)
+        np.testing.assert_array_equal(out_bool, [False, True])
+
+    def test_ufunc_out_plain_ndarray_unknown_ufunc(self):
+        # There are no units to set, so ufuncs missing from p_dict still work.
+        q = [-1.0, 2.0] * pq.m
+        out = np.zeros(2)
+        self.assertIs(np.sign(q, out=out), out)
+        np.testing.assert_array_equal(out, [-1.0, 1.0])
+        np.fmax(q, [0.0, 0.0] * pq.m, out=out)
+        np.testing.assert_array_equal(out, [0.0, 2.0])
+
+        # Without a plain out, they are still rejected.
+        with self.assertRaises(ValueError):
+            np.sign(q)
+        with self.assertRaises(ValueError):
+            np.sign(q, out=[0.0, 0.0] * pq.m)
