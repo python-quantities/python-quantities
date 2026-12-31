@@ -41,8 +41,8 @@ class UncertainQuantity(Quantity):
 
     @Quantity.units.setter  # type: ignore[attr-defined]
     def units(self, units):
-        super()._set_units(units)
-        self.uncertainty.units = self._dimensionality
+        Quantity.units.fset(self, units)
+        self._uncertainty = self.uncertainty.rescale(self._dimensionality)
 
     @property
     def _reference(self):
