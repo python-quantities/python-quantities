@@ -13,6 +13,7 @@ Changes
 - Support unary ``+`` (``np.positive``) on quantities (`#94 <https://github.com/python-quantities/python-quantities/issues/94>`_, `PR#273 <https://github.com/python-quantities/python-quantities/pull/273>`_)
 - Correct the pond force unit to 0.00980665 N (one gram-force); it was previously 1000 times too large (`#44 <https://github.com/python-quantities/python-quantities/issues/44>`_, `PR#275 <https://github.com/python-quantities/python-quantities/pull/275>`_)
 - Fix ``np.ptp`` dropping the units of a Quantity with NumPy 2 (`PR#281 <https://github.com/python-quantities/python-quantities/pull/281>`_)
+- Fix ``np.interp`` dropping the units of ``fp`` and treating coordinates in different units as raw numbers.
 - Allow numeric bounds when clipping dimensionless quantities (`#108 <https://github.com/python-quantities/python-quantities/issues/108>`_, `PR#282 <https://github.com/python-quantities/python-quantities/pull/282>`_)
 - Convert quantity-valued ``ediff1d`` boundary differences (``to_begin``, ``to_end``) to the input units (`PR#283 <https://github.com/python-quantities/python-quantities/pull/283>`_)
 - ``rescale()`` to the same units now returns a new Quantity built in the same way as for different units, so ``.base`` is no longer ``None`` (`#42 <https://github.com/python-quantities/python-quantities/issues/42>`_)

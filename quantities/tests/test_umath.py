@@ -102,6 +102,36 @@ class TestUmath(TestCase):
     def test_diff(self):
         self.assertQuantityEqual(np.diff(self.q, 1), [1, 1, 1] * pq.J)
 
+    def test_interp(self):
+        from ..quantity import Quantity
+
+        times = [0, 1] * pq.s
+        distances = [0, 10] * pq.m
+        self.assertQuantityEqual(np.interp(500 * pq.ms, times, distances), 5 * pq.m)
+        # Converting ns to s in float16 would round the scale factor to zero.
+        query = Quantity(500, 'ns', dtype=np.float16)
+        self.assertQuantityEqual(np.interp(query, [0, 1e-6] * pq.s, distances), 5 * pq.m)
+        values = np.interp(x=[250, 750] * pq.ms, xp=times, fp=[0, 10])
+        self.assertNotIsInstance(values, Quantity)
+        np.testing.assert_allclose(values, [2.5, 7.5])
+        with self.assertRaises(ValueError):
+            np.interp(1 * pq.kg, times, distances)
+
+    def test_interp_boundaries(self):
+        distances = [0, 10] * pq.m
+        result = np.interp([-1, 0.5, 2], [0, 1], distances, -50 * pq.cm, 1 * pq.km)
+        self.assertQuantityEqual(result, [-0.5, 5, 1000] * pq.m)
+        result = np.interp(-1, [0, 1], [1j, 2j] * pq.m, left=1j * pq.km)
+        self.assertQuantityEqual(result, 1000j * pq.m)
+        with self.assertRaises(ValueError):
+            np.interp(-1, [0, 1], distances, left=1 * pq.s)
+
+    def test_interp_period(self):
+        # NumPy ignores left and right for periodic interpolation.
+        result = np.interp(2.5 * pq.s, [0, 1], [0, 10] * pq.m,
+                           left=1 * pq.kg, period=2000 * pq.ms)
+        self.assertQuantityEqual(result, 5 * pq.m)
+
     def test_ediff1d(self):
         self.assertQuantityEqual(np.diff(self.q, 1), [1, 1, 1] * pq.J)
 

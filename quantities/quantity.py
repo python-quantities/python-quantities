@@ -323,6 +323,8 @@ class Quantity(np.ndarray):
         return self.__array_prepare__(obj, context)
 
     def __array_function__(self, func, types, args, kwargs):
+        if func is np.interp and all(issubclass(t, np.ndarray) for t in types):
+            return _interp(*args, **kwargs)
         # NumPy 2 removed ndarray.ptp, so np.ptp no longer dispatches to
         # Quantity.ptp and would drop the units.
         if func is np.ptp:
@@ -819,6 +821,30 @@ class Quantity(np.ndarray):
         new_obj.__dict__.update(self.__dict__)
         memo[id(self)] = new_obj
         return new_obj
+
+def _interp(x, xp, fp, left=None, right=None, period=None):
+    """Interpolate in the units of the sample positions and values."""
+    def magnitude(value, reference):
+        if not isinstance(value, Quantity):
+            return value
+        units = getattr(reference, 'dimensionality', '')
+        dtype = np.result_type(value.dtype, np.float64)
+        # NumPy 2.5 needs scalar complex bounds.
+        return value.rescale(units, dtype=dtype).magnitude[()]
+
+    positions = xp if isinstance(xp, Quantity) else x
+    if period is None:
+        left = magnitude(left, fp)
+        right = magnitude(right, fp)
+    else:
+        period = magnitude(period, positions)
+
+    result = np.interp(magnitude(x, positions), np.asarray(xp), np.asarray(fp),
+                       left, right, period)
+    if isinstance(fp, Quantity):
+        return Quantity(result, fp.dimensionality)
+    return result
+
 
 def _reconstruct_quantity(subtype, baseclass, baseshape, basetype,):
     """Internal function that builds a new MaskedArray from the
