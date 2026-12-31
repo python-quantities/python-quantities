@@ -41,6 +41,38 @@ class TestUncertainty(TestCase):
         self.assertTrue(seventyish_km_rescaled_idempotent.dtype == np.float32)
         self.assertQuantityEqual(seventyish_km + in_meters, 2*seventy_km)
 
+    def test_assign_units_and_copy_isolation(self):
+        for use_copy in (False, True):
+            with self.subTest(use_copy=use_copy):
+                original = UncertainQuantity([1.25, 2.5], pq.m, [0.125, 0.25])
+                result = original.copy() if use_copy else original
+                result.units = pq.cm
+                self.assertQuantityEqual(result, [125, 250]*pq.cm)
+                self.assertQuantityEqual(result.uncertainty, [12.5, 25]*pq.cm)
+                np.testing.assert_allclose(result.relative_uncertainty, [0.1, 0.1])
+                if use_copy:
+                    self.assertQuantityEqual(original, [1.25, 2.5]*pq.m)
+                    self.assertQuantityEqual(original.uncertainty, [0.125, 0.25]*pq.m)
+                    self.assertQuantityEqual(original*2, [2.5, 5]*pq.m)
+                    self.assertQuantityEqual((original*2).uncertainty, [0.25, 0.5]*pq.m)
+                result.units = pq.m
+                self.assertQuantityEqual(result, [1.25, 2.5]*pq.m)
+                self.assertQuantityEqual(result.uncertainty, [0.125, 0.25]*pq.m)
+                np.testing.assert_allclose(result.relative_uncertainty, [0.1, 0.1])
+
+    def test_assign_units_preserves_quantity_errors(self):
+        q = UncertainQuantity([1.25, 2.5], pq.m, [0.125, 0.25])
+        with self.assertRaisesRegex(ValueError, 'Unable to convert'):
+            q.units = pq.s
+        view = q.view()
+        with self.assertRaisesRegex(ValueError, 'can not modify units of a view'):
+            view.units = pq.cm
+        q.flags.writeable = False
+        with self.assertRaisesRegex(ValueError, 'array is not writeable'):
+            q.units = pq.cm
+        self.assertQuantityEqual(q, [1.25, 2.5]*pq.m)
+        self.assertQuantityEqual(q.uncertainty, [0.125, 0.25]*pq.m)
+
     def test_creation_from_uncertain_quantity(self):
         for magnitude, uncertainty in [(1, 0.1), ([1, 2], [0.1, 0.2])]:
             source = UncertainQuantity(magnitude, pq.m, uncertainty)

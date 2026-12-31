@@ -2,6 +2,12 @@
 Changes
 =======
 
+----------
+Unreleased
+----------
+
+- Fix assigning units to an ``UncertainQuantity`` so its value and uncertainty convert together.
+
 ------
 0.17.0
 ------
