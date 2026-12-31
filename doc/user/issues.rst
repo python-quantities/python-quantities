@@ -81,4 +81,3 @@ units. Below is a list of known functions in this category
 
 * `concatenate`, `hstack`, `vstack` and `stack` (the result is dimensionless)
 * `arange`
-* `interp`
